@@ -45,8 +45,12 @@ Der TURN-Worker (`pp-turn…workers.dev`) erlaubt standardmäßig `https://harry
 
 ## Steuerung
 
-PC: **WASD** laufen/fahren · **Maus** zielen · **Linksklick** schießen · **Shift** langsam/genauer · **E** Aktion · **F** rufen · **Q** Tür eintreten · **G** / Rechtsklick Blendgranate · **R** nachladen · **1–3** Waffe · **H** Martinshorn · **Leertaste** Handbremse · **T** Funk-Chat · **M** Karte · **Tab** Punkte.
-Handy (Querformat): linker Daumen laufen/lenken, rechter Daumen zielen (weit ziehen = schießen), Knöpfe für Aktion, Rufen/Martinshorn, Nachladen, Tür, Blendgranate, Waffenwechsel.
+PC: **WASD** laufen/fahren · **Maus** zielen · **Linksklick** schießen · **Shift** sprinten (Ausdauer) · **C** schleichen · **E** Aktion · **F** rufen · **Q** Tür eintreten · **G** / Rechtsklick Blendgranate · **R** nachladen · **1–3** Waffe · **H** Martinshorn · **Leertaste** Handbremse · **T** Funk-Chat · **M** Karte · **Tab** Punkte.
+Handy (Querformat): linker Daumen laufen/lenken (ganz ausgelenkt = sprinten), rechter Daumen zielen (weit ziehen = schießen), Knöpfe für Aktion, Rufen/Martinshorn, Nachladen, Tür, Blendgranate, Waffenwechsel.
+
+## Realismus
+
+Maßstab 1 Kachel ≈ 2 m. Passanten gehen ca. 5 km/h, Jogger 10 km/h, Polizisten laufen 12 km/h und sprinten 23 km/h (Ausdauerbalken). Streifenwagen: 0–50 km/h in ca. 4 s, Bremsweg aus 50 km/h ca. 11 m, Haftgrenze mit Untersteuern, Handbremse zum Driften. Der Verkehr fährt ca. 45 km/h, bremst vor Kurven und Hindernissen vorausschauend und fährt bei Martinshorn rechts ran.
 
 ## Entwicklung
 

@@ -39,7 +39,7 @@ button{font-family:inherit}
 #hud{position:fixed;right:8px;bottom:8px;min-width:200px;background:#14141fdd;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:5px 9px;z-index:10;line-height:1}
 #hud .wname{color:var(--accent);font-size:19px}#hud .ammo{font-size:34px}
 #hud .slots span{display:inline-block;font-size:15px;color:#9aa1bd;margin-right:6px}#hud .slots span.on{color:#fff;text-decoration:underline}
-.bars{margin-top:4px}.bar{height:8px;background:#000;margin-top:3px;border:1px solid #000}.bar div{height:100%}.bar.hp div{background:#3ddc6b}.bar.ar div{background:var(--blue)}
+.bars{margin-top:4px}.bar{height:8px;background:#000;margin-top:3px;border:1px solid #000}.bar div{height:100%}.bar.hp div{background:#3ddc6b}.bar.ar div{background:var(--blue)}.bar.st{height:4px}.bar.st div{background:#ffcb3d}
 #hud .down{color:#ff8080;font-size:18px;max-width:260px}
 #prompt{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#000c;border:2px solid #000;padding:3px 10px;font-size:20px;z-index:12;white-space:nowrap}
 #prompt b{color:var(--accent)}.pbar{height:5px;background:#333;margin-top:2px}.pbar div{height:100%;background:var(--accent)}
@@ -151,7 +151,7 @@ const TURN_CONFIG = {
 
 /* ===================== VERSION ===================== */
 // bei jeder Veröffentlichung erhöhen. Nur Spieler mit gleicher Version sehen sich.
-const VERSION='0.1.1';
+const VERSION='0.1.2';
 // Zugangspasswort (fest). Hier liegt nur der Hash. Das Passwort ist zugleich der Schlüssel für den P2P-Raum.
 const PW_KEY='polsim_pw',PW_H=3515154591,MAX_ROOM=8;
 function pwHash(s){let h=2166136261;s='knast:'+s;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -419,7 +419,7 @@ const VESTS={light:{n:'Leichte Weste',arm:30,spd:1},heavy:{n:'Schwere Schutzwest
 const PRIMS={mp5:'MP5',shot:'Mehrzweckgewehr',none:'keine'};
 function defaultLoad(){return{prim:'mp5',vest:'light',flash:2,taser:true}}
 // lokaler Polizist
-const P={x:0,y:0,a:0,hp:100,arm:30,st:'ok',w:'pistol',slots:[],ammo:{},flash:2,car:null,cool:0,relT:0,downT:0,yellT:0,kickT:0,act:null,spdMul:1,flashT:0,hurtT:0,bubble:null};
+const P={x:0,y:0,a:0,vx:0,vy:0,stam:1,sneak:false,hp:100,arm:30,st:'ok',w:'pistol',slots:[],ammo:{},flash:2,car:null,cool:0,relT:0,downT:0,yellT:0,kickT:0,act:null,spdMul:1,flashT:0,hurtT:0,bubble:null};
 const PEERS=new Map(); // andere Spieler
 const CARS=new Map(),NPCS=new Map();
 const DECALS=[],FX=[];
@@ -559,7 +559,7 @@ setInterval(()=>{if(!ROOM||AFK||FULL)return;const ids=[{id:MYID,jt:MYJT},...[...
     $('#fullretry').onclick=()=>{el.style.display='none';FULL=false;MYJT=Date.now();try{ROOM=makeP2PRoom(ROOM_ID,TURN_ACTIVE);bindRoom(ROOM);setConnLabel();pushPres(true)}catch(e){ROOM=null}};$('#fullx').onclick=()=>el.style.display='none'}},2000);
 /* ===================== SPIELER: Eingabe, Bewegung, Waffen, Aktionen ===================== */
 const KEYS=new Set();let MOUSE={x:0,y:0,down:false,in:false};
-const INPUT={mx:0,my:0,aim:null,fire:false,touch:false,act:false,kick:false};
+const INPUT={mx:0,my:0,aim:null,fire:false,touch:false,act:false,kick:false,aimIdle:true};
 const PR=.32; // Radius Person
 function typing(){const a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT')}
 addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')a_blur();return}const k=e.key.toLowerCase();if(k==='tab'){e.preventDefault()}
@@ -570,6 +570,7 @@ function a_blur(){document.activeElement&&document.activeElement.blur()}
 function onKeyPress(k,e){if(!GAME_ON||UI.modal()){if(k==='escape')UI.closeAll();return}
   if(k==='f')yell();else if(k==='q')kickDoor();else if(k==='g')throwFlash();else if(k==='r')reload();else if(k==='h')toggleSiren();
   else if(k>='1'&&k<='4'){const w=P.slots[+k-1];if(w)switchW(w)}else if(k==='t'||k==='enter'){e.preventDefault();UI.chatOpen()}else if(k==='m')UI.toggleMap();
+  else if(k==='c'){P.sneak=!P.sneak;toast(P.sneak?'Schleichen an (leise, genauer)':'Schleichen aus',1200)}
   else if(k==='escape')UI.closeAll();else if(k==='tab')UI.toggleScore(true)}
 addEventListener('keyup',e=>{if(e.key==='Tab')UI.toggleScore(false)});
 function isDown(...ks){return ks.some(k=>KEYS.has(k))}
@@ -588,16 +589,22 @@ function updatePlayer(dt){
   // Bewegung
   let mx=INPUT.mx,my=INPUT.my;if(!INPUT.touch){mx=(isDown('d','arrowright')?1:0)-(isDown('a','arrowleft')?1:0);my=(isDown('s','arrowdown')?1:0)-(isDown('w','arrowup')?1:0)}
   const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}
-  P.walk=isDown('shift');const sp=4.3*P.spdMul*(P.walk?.55:1)*(P.act?.35:1);
-  P.x+=mx*sp*dt;P.y+=my*sp*dt;P.moving=l>.1;
+  // 1 Kachel ≈ 2 m. Gehen 1,4 m/s · Laufen 3,4 m/s · Sprint 6,4 m/s (Ausdauer)
+  const wantSprint=INPUT.touch?(l>.95&&!INPUT.fire&&INPUT.aimIdle):isDown('shift');
+  P.walk=!!P.sneak&&!wantSprint;P.sprint=wantSprint&&l>.1&&P.stam>.05&&!P.act&&!fireHeld;
+  P.stam=clamp(P.stam+(P.sprint?-.11:(P.moving?.06:.12))*dt,0,1);
+  const sp=(P.sprint?3.2:P.walk?.7:1.7)*P.spdMul*(P.act?.4:1);
+  const tvx=mx*sp,tvy=my*sp;const acc=(l>.1?(P.sprint?5:7):9)*dt;
+  const dvx=tvx-P.vx,dvy=tvy-P.vy,dl=Math.hypot(dvx,dvy);if(dl<=acc){P.vx=tvx;P.vy=tvy}else{P.vx+=dvx/dl*acc;P.vy+=dvy/dl*acc}
+  const ox=P.x,oy=P.y;P.x+=P.vx*dt;P.y+=P.vy*dt;P.moving=Math.hypot(P.vx,P.vy)>.25;
   // gegen Personen und Autos
   for(const n of NPCS.values()){if(n.st==='gone')continue;const d=dist(P.x,P.y,n.x,n.y);if(d<PR*2&&d>0.001){const o=(PR*2-d);P.x+=(P.x-n.x)/d*o*.5;P.y+=(P.y-n.y)/d*o*.5}}
   for(const car of CARS.values())pushOutOfCar(P,car,PR);
-  collideCircle(P,PR);P.x=clamp(P.x,.5,MW-.5);P.y=clamp(P.y,.5,MH-.5);
+  collideCircle(P,PR);P.x=clamp(P.x,.5,MW-.5);P.y=clamp(P.y,.5,MH-.5);if(dt>0){P.vx=(P.x-ox)/dt;P.vy=(P.y-oy)/dt}
   P.a=aimWorld();
   // Schießen
   const W=WEAP[P.w];const fire=INPUT.touch?INPUT.fire:MOUSE.down;
-  if(fire&&P.cool<=0&&P.relT<=0&&!UI.modal()){const a=P.ammo[P.w];
+  if(fire&&P.cool<=0&&P.relT<=0&&!UI.modal()&&!P.sprint){const a=P.ammo[P.w];
     if(a[0]<=0){if(!fireHeld||W.auto){SND.empty();P.cool=.3}if(a[1]>0)reload()}
     else if(W.auto||!fireHeld){a[0]--;P.cool=W.rof;shoot()}}
   fireHeld=fire;
@@ -611,7 +618,7 @@ function pushOutOfCar(o,car,r){const ca=Math.cos(car.a),sa=Math.sin(car.a);const
 /* ---- Schuss (Hitscan) ---- */
 function shoot(){const W=WEAP[P.w];MYSTATS.shots++;const L=[];
   const mx=P.x+Math.cos(P.a)*.45,my=P.y+Math.sin(P.a)*.45;
-  for(let k=0;k<W.pel;k++){const spr=W.spr*(P.moving?1.7:1)*(P.walk?.6:1);const a=P.a+(Math.random()-.5)*2*spr;const dx=Math.cos(a),dy=Math.sin(a);
+  for(let k=0;k<W.pel;k++){const spr=W.spr*(P.moving?1.4+Math.hypot(P.vx,P.vy)*.25:1)*(P.walk?.6:1);const a=P.a+(Math.random()-.5)*2*spr;const dx=Math.cos(a),dy=Math.sin(a);
     const wall=raycast(P.x,P.y,dx,dy,W.rng,bulletBlock);let best=wall.d,hit=null;
     for(const n of NPCS.values()){if(n.st==='gone')continue;const t=rayCircle(P.x,P.y,dx,dy,n.x,n.y,.36);if(t!=null&&t<best){best=t;hit=['n',n.id]}}
     if(M&&M.cfg&&M.cfg.ff)for(const p of PEERS.values()){if(!p.seen||p.car||p.st==='down')continue;const t=rayCircle(P.x,P.y,dx,dy,p.dx,p.dy,.34);if(t!=null&&t<best){best=t;hit=['p',p.id]}}
@@ -662,9 +669,9 @@ function handleAct(dt){const held=isDown('e')||INPUT.act;const tgt=interactTarge
   if(held&&tgt&&tgt.hold){if(!P.act||P.act.key!==tgt.k+tgt.id)P.act={key:tgt.k+tgt.id,t:0,need:tgt.hold,tgt};P.act.t+=dt;if(P.act.t>=P.act.need){doInteract(tgt);P.act=null}}
   else P.act=null;actHeldPrev=held}
 function doInteract(t){
-  if(t.k==='exit'){const c=myCar();if(Math.abs(c.v)>5){toast('Erst langsamer werden');return}const side=[[0,-1.25],[0,1.25],[-1.9,0],[1.9,0]];const ca=Math.cos(c.a),sa=Math.sin(c.a);
-    for(const[lx,ly]of side){const x=c.x+lx*ca-ly*sa,y=c.y+lx*sa+ly*ca;if(!circleHits(x,y,PR)){if(amDriver()){ev({t:'cp',id:c.id,x:Math.round(c.x*100),y:Math.round(c.y*100),a:Math.round(c.a*100),s:c.sir?1:0});c.v=0}P.car=null;P.x=x;P.y=y;return}}toast('Kein Platz zum Aussteigen');return}
-  if(t.k==='enter'){P.car={id:t.car.id,seat:t.seat};if(t.seat===0){const c=t.car;c.tx=c.x;c.ty=c.y;c.ta=c.a;c.v=0}SND.door(P.x,P.y,false);return}
+  if(t.k==='exit'){const c=myCar();if(Math.abs(c.v)>1.5){toast('Erst anhalten');return}const side=[[0,-1.25],[0,1.25],[-1.9,0],[1.9,0]];const ca=Math.cos(c.a),sa=Math.sin(c.a);
+    for(const[lx,ly]of side){const x=c.x+lx*ca-ly*sa,y=c.y+lx*sa+ly*ca;if(!circleHits(x,y,PR)){if(amDriver()){ev({t:'cp',id:c.id,x:Math.round(c.x*100),y:Math.round(c.y*100),a:Math.round(c.a*100),s:c.sir?1:0});c.v=0}P.car=null;P.x=x;P.y=y;P.vx=P.vy=0;return}}toast('Kein Platz zum Aussteigen');return}
+  if(t.k==='enter'){P.car={id:t.car.id,seat:t.seat};if(t.seat===0){const c=t.car;c.tx=c.x;c.ty=c.y;c.ta=c.a;c.v=0;c.vx=c.vy=0;c.steer=0}SND.door(P.x,P.y,false);return}
   if(t.k==='door'){toggleDoor(t.d);return}
   if(t.k==='obj'){if(t.o.k==='armory')UI.open('armory');else UI.open('shift');return}
   if(t.k==='revive'){ev({t:'rv',p:t.id});return}
@@ -675,23 +682,41 @@ function doInteract(t){
 const CARL=1.1,CARW=.53;
 function carPoints(x,y,a){const ca=Math.cos(a),sa=Math.sin(a);const P2=[];for(const[lx,ly]of[[CARL,CARW],[CARL,-CARW],[-CARL,CARW],[-CARL,-CARW],[CARL,0],[-CARL,0],[0,CARW],[0,-CARW]])P2.push([x+lx*ca-ly*sa,y+lx*sa+ly*ca]);return P2}
 function carHitsWorld(x,y,a){for(const[px,py]of carPoints(x,y,a))if(solidAt(Math.floor(px),Math.floor(py)))return true;return false}
+// Fahrphysik (Einspurmodell, 1 Kachel ≈ 2 m): Beschleunigung ~4 m/s², Bremsen ~8,5 m/s², Haftgrenze ~0,85 g
+const CAR={eng:2.1,vmax:27,brk:4.3,roll:.08,drag:.0009,ebrk:.35,rev:1.1,vrev:2.6,grip:4.2,wb:1.35,maxSt:.62};
 function drive(c,dt){
-  let th=0,st=0;if(INPUT.touch){th=-INPUT.my;st=INPUT.mx;if(Math.abs(th)<.2)th=0}else{th=(isDown('w','arrowup')?1:0)-(isDown('s','arrowdown')?1:0);st=(isDown('d','arrowright')?1:0)-(isDown('a','arrowleft')?1:0)}
-  const hb=isDown(' ');const max=c.sir?18:15;
-  if(th>0)c.v+=(c.v<0?22:11)*th*dt;else if(th<0)c.v-=(c.v>0?22:7)*(-th)*dt;else c.v-=Math.sign(c.v)*Math.min(Math.abs(c.v),(1.5+Math.abs(c.v)*.25)*dt);
-  if(hb)c.v-=Math.sign(c.v)*Math.min(Math.abs(c.v),25*dt);
-  c.v=clamp(c.v,-6,max);c.steer=lerp(c.steer,st,Math.min(1,dt*8));
-  const turn=c.steer*Math.min(1,Math.abs(c.v)/3)*2.5*(1-Math.abs(c.v)/max*.35)*Math.sign(c.v||1)*(hb?1.5:1);
-  const steps=Math.max(1,Math.ceil(Math.abs(c.v)*dt/.25));
-  for(let s=0;s<steps;s++){const h=dt/steps;const na=c.a+turn*h,nx=c.x+Math.cos(na)*c.v*h,ny=c.y+Math.sin(na)*c.v*h;
-    if(carHitsWorld(nx,ny,na)){if(!carHitsWorld(nx,c.y,na))c.x=nx;else if(!carHitsWorld(c.x,ny,na))c.y=ny;if(Math.abs(c.v)>4){SND.crash(c.x,c.y,Math.abs(c.v));CAM.shake=.3}c.v*=-.25;break}
-    c.x=nx;c.y=ny;c.a=na}
+  let th=0,st=0;if(INPUT.touch){th=-INPUT.my;st=INPUT.mx;if(Math.abs(th)<.2)th=0;if(Math.abs(st)<.12)st=0}else{th=(isDown('w','arrowup')?1:0)-(isDown('s','arrowdown')?1:0);st=(isDown('d','arrowright')?1:0)-(isDown('a','arrowleft')?1:0)}
+  const hb=isDown(' ');if(c.vx==null){c.vx=Math.cos(c.a)*c.v;c.vy=Math.sin(c.a)*c.v}
+  const steps=Math.max(1,Math.ceil(Math.hypot(c.vx,c.vy)*dt/.2));const h=dt/steps;
+  for(let s=0;s<steps;s++){
+    const fx=Math.cos(c.a),fy=Math.sin(c.a);let vf=c.vx*fx+c.vy*fy,vl=-c.vx*fy+c.vy*fx;
+    // Längs: Gas, Bremse, Rückwärts, Rollwiderstand, Luft, Motorbremse
+    let a=0;const sg=Math.sign(vf);
+    if(th>0){if(vf<-.3)a=CAR.brk*th;else a=CAR.eng*th*Math.max(0,1-vf/CAR.vmax)}
+    else if(th<0){if(vf>.3)a=-CAR.brk*(-th);else if(vf>-CAR.vrev)a=-CAR.rev*(-th)}
+    let res=CAR.roll+CAR.drag*vf*vf+(th===0?CAR.ebrk:0)+(hb?2.6:0);
+    if(Math.abs(vf)>.01){const nv=vf-sg*res*h;vf=Math.sign(nv)!==sg?0:nv}vf+=a*h;
+    // Lenkung: Lenkrad dreht mit endlicher Geschwindigkeit, bei Tempo weniger Einschlag
+    const tgt=st*CAR.maxSt/(1+Math.abs(vf)/9);c.steer+=clamp(tgt-c.steer,-2.2*h,2.2*h);
+    let w=vf*Math.tan(c.steer)/CAR.wb;const grip=CAR.grip*(hb?.45:1);
+    if(Math.abs(vf*w)>grip)w=Math.sign(w)*grip/Math.max(.1,Math.abs(vf));   // Untersteuern an der Haftgrenze
+    if(hb&&Math.abs(vf)>3)w*=1.35;
+    // Quer: Reifen bauen Seitenschlupf ab, mit Handbremse kaum (Drift)
+    vl-=Math.sign(vl)*Math.min(Math.abs(vl),grip*h*(hb?.5:1.6));
+    const na=c.a+w*h,nfx=Math.cos(na),nfy=Math.sin(na);
+    const nvx=nfx*vf-nfy*vl,nvy=nfy*vf+nfx*vl;
+    const nx=c.x+nvx*h,ny=c.y+nvy*h;
+    if(carHitsWorld(nx,ny,na)){const spd=Math.hypot(nvx,nvy);
+      if(!carHitsWorld(nx,c.y,c.a)){c.x=nx;c.vx=nvx;c.vy=-nvy*.2}else if(!carHitsWorld(c.x,ny,c.a)){c.y=ny;c.vy=nvy;c.vx=-nvx*.2}else{c.vx=-nvx*.2;c.vy=-nvy*.2}
+      if(spd>2.5){SND.crash(c.x,c.y,spd*1.4);CAM.shake=Math.min(.6,spd*.05)}break}
+    c.x=nx;c.y=ny;c.a=na;c.vx=nvx;c.vy=nvy}
+  c.v=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);
   // andere Fahrzeuge
   for(const o of CARS.values()){if(o===c)continue;const d=dist(c.x,c.y,o.x,o.y);if(d>3)continue;
-    const hit=carCarOverlap(c,o);if(hit){c.x+=hit.nx*hit.d;c.y+=hit.ny*hit.d;const rel=Math.abs(c.v-(o.v||0)*Math.cos(o.a-c.a));if(rel>3)SND.crash(c.x,c.y,rel);
+    const hit=carCarOverlap(c,o);if(hit){c.x+=hit.nx*hit.d;c.y+=hit.ny*hit.d;c.vx*=.6;c.vy*=.6;const rel=Math.abs(c.v-(o.v||0)*Math.cos(o.a-c.a));if(rel>3)SND.crash(c.x,c.y,rel);
       if(o.k==='sus'&&now()-(c.ramT||0)>500){c.ramT=now();toHost({t:'rm',c:o.id,d:Math.round(clamp(rel*3,4,40))})}c.v*=.55}}
   // Personen anfahren
-  if(Math.abs(c.v)>3)for(const n of NPCS.values()){if(n.st==='gone'||n.st==='dead')continue;if(!pointInCar(n.x,n.y,c,.3))continue;if(now()-(n.roT||0)<1200)continue;n.roT=now();toHost({t:'ro',n:n.id,v:Math.round(Math.abs(c.v))});c.v*=.7}
+  if(Math.abs(c.v)>1.5)for(const n of NPCS.values()){if(Math.abs(n.x-c.x)>3||Math.abs(n.y-c.y)>3)continue;if(n.st==='gone'||n.st==='dead')continue;if(!pointInCar(n.x,n.y,c,.3))continue;if(now()-(n.roT||0)<1200)continue;n.roT=now();toHost({t:'ro',n:n.id,v:Math.round(Math.abs(c.v))});c.v*=.7}
 }
 function pointInCar(x,y,c,m){const ca=Math.cos(c.a),sa=Math.sin(c.a);const dx=x-c.x,dy=y-c.y;const lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca;return Math.abs(lx)<CARL+(m||0)&&Math.abs(ly)<CARW+(m||0)}
 function carCarOverlap(c,o){const pc=[[c.x+Math.cos(c.a)*.55,c.y+Math.sin(c.a)*.55],[c.x-Math.cos(c.a)*.55,c.y-Math.sin(c.a)*.55]];const po=[[o.x+Math.cos(o.a)*.55,o.y+Math.sin(o.a)*.55],[o.x-Math.cos(o.a)*.55,o.y-Math.sin(o.a)*.55]];
@@ -794,7 +819,9 @@ function npcYell(x,y,from){const cops=copList();
 function freeFloor(b,rnd){for(let k=0;k<200;k++){const r=pick(b.rooms,rnd);if(!r)break;const x=r.x+Math.floor(rnd()*r.w),y=r.y+Math.floor(rnd()*r.h);if(tget(x,y)===T.FLOOR&&!nearDoor(x,y)&&![...NPCS.values()].some(n=>dist(n.x,n.y,x+.5,y+.5)<1))return{x:x+.5,y:y+.5,room:r}}return{x:b.x+b.w/2,y:b.y+b.h/2}}
 function visibleCops(n,range,fov){const L=[];for(const c of copList()){const d=dist(n.x,n.y,c.x,c.y);if(d>range)continue;if(fov){const fa=Math.abs(angDiff(n.a,Math.atan2(c.y-n.y,c.x-n.x)));if(fa>fov&&d>2.5)continue}if(los(n.x,n.y,c.x,c.y))L.push({c,d})}L.sort((a,b)=>a.d-b.d);return L}
 function turnTo(n,a,rate,dt){const d=angDiff(n.a,a);n.a+=clamp(d,-rate*dt,rate*dt);return Math.abs(d)}
-function moveNpc(n,tx,ty,sp,dt){const dx=tx-n.x,dy=ty-n.y,d=Math.hypot(dx,dy);if(d<.05)return true;const s=Math.min(d,sp*dt);n.x+=dx/d*s;n.y+=dy/d*s;
+function moveNpc(n,tx,ty,sp,dt){const dx=tx-n.x,dy=ty-n.y,d=Math.hypot(dx,dy);if(d<.05){n.cs=0;return true}
+  // Trägheit: Menschen beschleunigen mit ~3 m/s², bremsen schneller; jeder hat sein eigenes Tempo
+  if(n.sv==null)n.sv=.85+Math.random()*.3;sp*=n.sv;n.cs=n.cs||0;n.cs+=clamp(sp-n.cs,-4*dt,1.6*dt);const s=Math.min(d,n.cs*dt);n.x+=dx/d*s;n.y+=dy/d*s;
   // Tür auf dem Weg öffnen
   const fx=Math.floor(n.x+dx/d*.6),fy=Math.floor(n.y+dy/d*.6);if(tget(fx,fy)===T.DOOR){const D=DOORS[DOORAT[ti(fx,fy)]];if(!D.open&&!D.locked&&!D.broken){D.open=true;WS_DOORS_DIRTY=true}}
   collideCircle(n,.3);for(const car of CARS.values())pushOutOfCar(n,car,.3);return d<.15}
@@ -812,7 +839,7 @@ function simNpc(n,dt){
   if(n.morale==null)n.morale=n.k==='sus'?.6:.3;
   if(n.st==='stun'){n.stunT-=dt;if(n.stunT<=0){n.st=(n.k==='sus'&&(n.morale<.55||n.wp==='none'))?'surr':n.k==='sus'?'alert':'cower';if(n.st==='surr'){n.dropWp=n.wp;n.wp='none'}n.react=.4}return}
   if(n.k==='amb')return simAmb(n,dt);
-  if(n.k==='civ'){if(n.st==='panic'){n.panicT=(n.panicT||4)-dt;const ex=n.exit||(n.exit=n.b!=null&&BLDS[n.b].entry?BLDS[n.b].entry:{x:n.x,y:n.y});if(followPath(n,ex.x,ex.y,3.6,dt)||n.panicT<-6)n.st='cower'}return}
+  if(n.k==='civ'){if(n.st==='panic'){n.panicT=(n.panicT||4)-dt;const ex=n.exit||(n.exit=n.b!=null&&BLDS[n.b].entry?BLDS[n.b].entry:{x:n.x,y:n.y});if(followPath(n,ex.x,ex.y,2.3,dt)||n.panicT<-6)n.st='cower'}return}
   // Verdächtige
   const diff=M&&M.cfg?M.cfg.diff:1;
   if(n.st==='surr'){n.surrT=(n.surrT||0)+dt;if(n.fake&&n.surrT>3){const near=copList().filter(c=>dist(c.x,c.y,n.x,n.y)<7);const watched=near.some(c=>Math.abs(angDiff(c.a,Math.atan2(n.y-c.y,n.x-c.x)))<.5);if(!watched&&Math.random()<dt*.4){n.st='fight';n.wp=n.dropWp||'pistol';n.fake=false;n.fireT=.4}}return}
@@ -825,24 +852,24 @@ function simNpc(n,dt){
   if(n.st==='fight'){if(n.morale<.15&&Math.random()<dt*.5){n.st='flee';return}
     const ranged=n.wp==='pistol'||n.wp==='rifle';
     if(tgt){n.lastX=tgt.c.x;n.lastY=tgt.c.y;n.lost=0;const al=turnTo(n,Math.atan2(tgt.c.y-n.y,tgt.c.x-n.x),ranged?4:6,dt);
-      if(ranged){n.fireT=(n.fireT||0)-dt;if(al<.15&&n.fireT<=0)npcShoot(n,tgt.c);if(tgt.d>14)followPath(n,tgt.c.x,tgt.c.y,2.6,dt)}
-      else{if(tgt.d>.85)moveNpc(n,tgt.c.x,tgt.c.y,3.9,dt);else{n.fireT=(n.fireT||0)-dt;if(n.fireT<=0){n.fireT=.9;const d={t:'mh',p:tgt.c.id,d:n.wp==='knife'?22:11,x:Math.round(n.x*100),y:Math.round(n.y*100)};d.by='n:'+n.id;if(ROOM)ROOM.ev(d);onEvent('n:'+n.id,d,true)}}}}
-    else{n.lost=(n.lost||0)+dt;if(n.lastX!=null&&n.lost<6)followPath(n,n.lastX,n.lastY,ranged?2.2:3.6,dt);else if(n.lost>10)n.st='alert'}return}
+      if(ranged){n.fireT=(n.fireT||0)-dt;if(al<.15&&n.fireT<=0)npcShoot(n,tgt.c);if(tgt.d>14)followPath(n,tgt.c.x,tgt.c.y,1.2,dt)}
+      else{if(tgt.d>.85)moveNpc(n,tgt.c.x,tgt.c.y,2.6,dt);else{n.fireT=(n.fireT||0)-dt;if(n.fireT<=0){n.fireT=.9;const d={t:'mh',p:tgt.c.id,d:n.wp==='knife'?22:11,x:Math.round(n.x*100),y:Math.round(n.y*100)};d.by='n:'+n.id;if(ROOM)ROOM.ev(d);onEvent('n:'+n.id,d,true)}}}}
+    else{n.lost=(n.lost||0)+dt;if(n.lastX!=null&&n.lost<6)followPath(n,n.lastX,n.lastY,ranged?1.1:1.9,dt);else if(n.lost>10)n.st='alert'}return}
   if(n.st==='flee'){if(!n.fleeTo){for(let k=0;k<30;k++){const x=3+Math.random()*(MW-6),y=3+Math.random()*(MH-6);if(walkable(x|0,y|0)&&!insideBuilding(x,y)&&dist(x,y,n.x,n.y)>22){n.fleeTo={x,y};break}}if(!n.fleeTo)n.fleeTo={x:n.x,y:n.y}}
-    const done=followPath(n,n.fleeTo.x,n.fleeTo.y,3.8,dt);
+    const done=followPath(n,n.fleeTo.x,n.fleeTo.y,2.8*(n.hp<60?.75:1),dt);
     if(done){const near=copList().some(c=>dist(c.x,c.y,n.x,n.y)<12);if(near){n.st='surr';n.dropWp=n.wp;n.wp='none'}else n.fleeTo=null}
     if(tgt&&tgt.d<2.2&&Math.random()<dt*.8&&n.wp==='none'){n.st='surr'}return}
 }
 // Passanten laufen um ihren Block
 function ringPt(n,k){const L=LOTS[n.ring];const x0=L.bx-.5,y0=L.by-.5,x1=L.bx+20.5,y1=L.by+20.5;return[[x0,y0],[x1,y0],[x1,y1],[x0,y1]][((k%4)+4)%4]}
 function simAmb(n,dt){if(n.st==='dead'||n.st==='down')return;
-  if(n.st==='panic'){n.panicT-=dt;const a=Math.atan2(n.y-(n.py||n.y),n.x-(n.px||n.x))+Math.sin(now()/400+n.sk)*.4;const tx=n.x+Math.cos(a)*2,ty=n.y+Math.sin(a)*2;n.a=a;moveNpc(n,tx,ty,n.r==='jog'?4.6:4,dt);if(n.panicT<=0){n.st='walk';n.wp2=null}return}
+  if(n.st==='panic'){n.panicT-=dt;const a=Math.atan2(n.y-(n.py||n.y),n.x-(n.px||n.x))+Math.sin(now()/400+n.sk)*.4;const tx=n.x+Math.cos(a)*2,ty=n.y+Math.sin(a)*2;n.a=a;moveNpc(n,tx,ty,n.r==='jog'?2.7:2.2,dt);if(n.panicT<=0){n.st='walk';n.wp2=null}return}
   if(n.st==='cower'){n.panicT=(n.panicT||3)-dt;if(n.panicT<=0)n.st='walk';return}
   // Schaulustige / Herumsteher: bleiben am Platz, schauen herum
-  if(n.r==='gaff'||n.r==='loit'||n.r==='dealer'){const h=n.home||(n.home={x:n.x,y:n.y});if(dist(n.x,n.y,h.x,h.y)>.6){n.a=Math.atan2(h.y-n.y,h.x-n.x);moveNpc(n,h.x,h.y,1.3,dt);return}
+  if(n.r==='gaff'||n.r==='loit'||n.r==='dealer'){const h=n.home||(n.home={x:n.x,y:n.y});if(dist(n.x,n.y,h.x,h.y)>.6){n.a=Math.atan2(h.y-n.y,h.x-n.x);moveNpc(n,h.x,h.y,.65,dt);return}
     if(n.r==='gaff'&&n.look){n.a+=angDiff(n.a,Math.atan2(n.look.y-n.y,n.look.x-n.x))*Math.min(1,dt*2)}else{n.lt=(n.lt||0)-dt;if(n.lt<=0){n.lt=2+Math.random()*5;n.la=Math.random()*6.28}n.a+=angDiff(n.a,n.la||0)*Math.min(1,dt*2)}return}
   if(n.ring==null){let best=0,bd=1e9;LOTS.forEach((L,i)=>{const d=dist(n.x,n.y,L.bx+10,L.by+10);if(d<bd){bd=d;best=i}});n.ring=best;n.corner=0;n.dir=Math.random()<.5?1:-1}
-  const p=n.wp2||(n.wp2=ringPt(n,n.corner));let sp=n.r==='jog'?3.3:n.r==='drunk'?.8:1.2+((n.sk%3)*.15);
+  const p=n.wp2||(n.wp2=ringPt(n,n.corner));let sp=n.r==='jog'?1.5:n.r==='drunk'?.4:.62+((n.sk%3)*.05);
   let tx=p[0],ty=p[1];if(n.r==='drunk'){const w=Math.sin(now()/600+n.sk*3)*1.2;tx+=w*.5;ty+=w*.5}
   n.a=Math.atan2(ty-n.y,tx-n.x);
   if(moveNpc(n,tx,ty,sp,dt)||dist(n.x,n.y,p[0],p[1])<.45){n.corner+=n.dir;n.wp2=null;if(Math.random()<.12){n.ring=null}}}
@@ -878,23 +905,33 @@ function spawnTraffic(id,k,rnd){const nd=pick(NODES,rnd);const opts=DIRS4.filter
 function simTraffic(c,dt){
   if(c.bailed){c.v*=Math.max(0,1-dt*3);return}
   if(!c.to){const nd=NODES.reduce((b,n)=>dist(n.x,n.y,c.x,c.y)<dist(b.x,b.y,c.x,c.y)?n:b);const d=[Math.round(Math.cos(c.a)),Math.round(Math.sin(c.a))];c.dir=Math.abs(d[0])+Math.abs(d[1])===1?d:[1,0];c.to=nodeAt(nd.k+c.dir[0],nd.j+c.dir[1])||nd;c.wp=laneWp(c.to,c.dir[0],c.dir[1],-3.2);c.phase=0}
-  const sus=c.k==='sus';let tgtV=sus?(c.flee?13.5:7):7.5;
+  // Fahrverhalten: ~47 km/h in der Stadt, vor Kurven vorausschauend bremsen, Abstand halten, Platz machen fürs Martinshorn
+  const sus=c.k==='sus',fl=sus&&c.flee;if(c.cv==null)c.cv=.9+Math.random()*.2;
+  const chooseNext=()=>{const opts=DIRS4.filter(d=>!(d[0]===-c.dir[0]&&d[1]===-c.dir[1])&&nodeAt(c.to.k+d[0],c.to.j+d[1]));let nd=pick(opts.length?opts:[[-c.dir[0],-c.dir[1]]]);
+    if(fl){const cops=copList();let best=-1;for(const d of opts){const nn=nodeAt(c.to.k+d[0],c.to.j+d[1]);const sc=Math.min(...cops.map(p=>dist(p.x,p.y,nn.x,nn.y)),999)+Math.random()*6;if(sc>best){best=sc;nd=d}}}return nd};
+  if(c.phase===0&&!c.nd)c.nd=chooseNext();
   if(dist(c.x,c.y,c.wp.x,c.wp.y)<1.2){
-    if(c.phase===0){const opts=DIRS4.filter(d=>!(d[0]===-c.dir[0]&&d[1]===-c.dir[1])&&nodeAt(c.to.k+d[0],c.to.j+d[1]));let nd=pick(opts.length?opts:[[-c.dir[0],-c.dir[1]]]);
-      if(sus&&c.flee){const cops=copList();let best=-1;for(const d of opts){const nn=nodeAt(c.to.k+d[0],c.to.j+d[1]);const s=Math.min(...cops.map(p=>dist(p.x,p.y,nn.x,nn.y)),999)+Math.random()*6;if(s>best){best=s;nd=d}}}
-      c.dir=nd;c.wp=laneWp(c.to,nd[0],nd[1],3.2);c.phase=1}
-    else{const nx=nodeAt(c.to.k+c.dir[0],c.to.j+c.dir[1]);if(nx){c.to=nx;c.wp=laneWp(nx,c.dir[0],c.dir[1],-3.2)}c.phase=0}}
-  const want=Math.atan2(c.wp.y-c.y,c.wp.x-c.x);const turn=Math.abs(angDiff(c.a,want));if(turn>.5)tgtV=Math.min(tgtV,sus?8:4.5);
-  // Hindernis voraus?
-  if(!sus||!c.flee){let block=false;const fx=Math.cos(c.a),fy=Math.sin(c.a);
-    const chk=(x,y,r)=>{const dx=x-c.x,dy=y-c.y;const f=dx*fx+dy*fy,s=-dx*fy+dy*fx;return f>0.8&&f<3.6+Math.abs(c.v)*.2&&Math.abs(s)<.9+r};
-    for(const o of CARS.values())if(o!==c&&chk(o.x,o.y,.4))block=true;for(const p of copList())if(!p.car&&chk(p.x,p.y,.3))block=true;
-    for(const n of NPCS.values())if(Math.abs(n.x-c.x)<5&&Math.abs(n.y-c.y)<5&&n.st!=='gone'&&n.st!=='dead'&&chk(n.x,n.y,.3))block=true;
-    if(block){c.waitT=(c.waitT||0)+dt;if(c.waitT<4)tgtV=0}else c.waitT=0}
-  c.v=lerp(c.v,tgtV,Math.min(1,dt*(tgtV<c.v?4:1.5)));c.a+=clamp(angDiff(c.a,want),-2.6*dt,2.6*dt);
+    if(c.phase===0){const nd=c.nd||chooseNext();c.nd=null;c.dir=nd;c.wp=laneWp(c.to,nd[0],nd[1],3.2);c.phase=1}
+    else{const nx=nodeAt(c.to.k+c.dir[0],c.to.j+c.dir[1]);if(nx){c.to=nx;c.wp=laneWp(nx,c.dir[0],c.dir[1],-3.2)}c.phase=0;c.nd=null}}
+  const cruise=(fl?13:6.5)*c.cv;const turning=c.phase===1||(c.nd&&(c.nd[0]!==c.dir[0]||c.nd[1]!==c.dir[1]));
+  const vt=turning?(fl?5:2.4):cruise;const dWp=dist(c.x,c.y,c.wp.x,c.wp.y);
+  let tgtV=c.phase===1?Math.min(cruise,vt+1):Math.min(cruise,Math.sqrt(vt*vt+2*(fl?3.5:2.2)*Math.max(0,dWp-1)));
+  const fx=Math.cos(c.a),fy=Math.sin(c.a);let off=0;
+  if(!fl){let gap=1e9;const chk=(x,y,r)=>{const dx=x-c.x,dy=y-c.y;const f=dx*fx+dy*fy,s2=-dx*fy+dy*fx;if(f>.8&&f<14&&Math.abs(s2)<.85+r&&f<gap)gap=f};
+    for(const o of CARS.values()){if(o===c||Math.abs(o.x-c.x)>14||Math.abs(o.y-c.y)>14)continue;chk(o.x,o.y,.45);
+      // Martinshorn hinter mir: rechts ranfahren und langsam werden
+      if(o.k==='pol'&&o.sir){const dx=o.x-c.x,dy=o.y-c.y;const f=dx*fx+dy*fy,s2=-dx*fy+dy*fx;if(f<-1&&f>-15&&Math.abs(s2)<2.5)c.yldT=2.5}}
+    for(const p of copList())if(!p.car)chk(p.x,p.y,.3);
+    for(const n of NPCS.values())if(Math.abs(n.x-c.x)<6&&Math.abs(n.y-c.y)<6&&n.st!=='gone'&&n.st!=='dead')chk(n.x,n.y,.3);
+    const free=gap-3;tgtV=Math.min(tgtV,free<=0?0:Math.sqrt(2*3*free));
+    if(gap<3.4){c.waitT=(c.waitT||0)+dt;if(c.waitT>6)tgtV=Math.max(tgtV,1.2)}else c.waitT=0;
+    c.yldT=Math.max(0,(c.yldT||0)-dt);if(c.yldT>0){tgtV=Math.min(tgtV,1.4);off=.7}}
+  const bk=tgtV<c.v-1.5?5:3.2;c.v+=clamp(tgtV-c.v,-bk*dt,(fl?2.6:1.4)*dt);if(c.v<0)c.v=0;
+  const tx=c.wp.x-fy*off*0+(-c.dir[1])*off,ty=c.wp.y+c.dir[0]*off;const want=Math.atan2(ty-c.y,tx-c.x);
+  const wmax=Math.min(2.2,4.2/Math.max(c.v,.5));c.a+=clamp(angDiff(c.a,want),-wmax*dt,wmax*dt);
   const nx=c.x+Math.cos(c.a)*c.v*dt,ny=c.y+Math.sin(c.a)*c.v*dt;if(!carHitsWorld(nx,ny,c.a)){c.x=nx;c.y=ny}else{c.v*=.3;c.a+=clamp(angDiff(c.a,want),-1,1)*dt*4}
   for(const o of CARS.values()){if(o===c)continue;const h=carCarOverlap(c,o);if(h){c.x+=h.nx*h.d*.6;c.y+=h.ny*h.d*.6}}
-  if(sus&&c.flee){for(const n of NPCS.values()){if(n.st==='dead'||n.st==='gone'||Math.abs(n.x-c.x)>3||Math.abs(n.y-c.y)>3)continue;if(pointInCar(n.x,n.y,c,.2)&&c.v>4){n.hp-=c.v*6;if(n.hp<=0){n.hp=0;n.st='dead'}else if(n.k==='amb'){n.st='panic';n.panicT=4}}}
+  if(sus&&c.flee){for(const n of NPCS.values()){if(n.st==='dead'||n.st==='gone'||Math.abs(n.x-c.x)>3||Math.abs(n.y-c.y)>3)continue;if(pointInCar(n.x,n.y,c,.2)&&c.v>2){n.hp-=c.v*8;if(n.hp<=0){n.hp=0;n.st='dead'}else if(n.k==='amb'){n.st='panic';n.panicT=4}}}
     const cops=copList();const near=cops.some(p=>dist(p.x,p.y,c.x,c.y)<9);if(c.v<1.5&&near){c.stuckT=(c.stuckT||0)+dt;if(c.stuckT>3)bailOut(c)}else c.stuckT=0}
   else if(sus&&!c.flee){if(copList().some(p=>dist(p.x,p.y,c.x,c.y)<26)){c.flee=true;hostRadio('Leitstelle: Fahrzeug flüchtet! Verfolgung aufnehmen, Martinshorn an.','radio')}}
 }
@@ -1267,7 +1304,7 @@ function settingsHtml(){return`<h2>⚙ EINSTELLUNGEN</h2>
   <div class="cfg"><span>Rufe sprechen</span>${seg('sytts',[['1','An'],['0','Aus']],SET.yellTts?'1':'0')}</div>
   <div class="cfg"><span>Touch-Steuerung</span>${seg('stouch',[['a','Automatisch'],['1','An'],['0','Aus']],SET.touch==null?'a':SET.touch?'1':'0')}</div>
   <div class="sec">STEUERUNG</div><div class="small keys">
-  <b>WASD</b> laufen / fahren · <b>Maus</b> zielen · <b>Linksklick</b> schießen · <b>Shift</b> langsam gehen (genauer)<br>
+  <b>WASD</b> laufen / fahren · <b>Maus</b> zielen · <b>Linksklick</b> schießen · <b>Shift</b> sprinten (Ausdauer, kein Schießen) · <b>C</b> schleichen an/aus (genauer)<br>
   <b>E</b> Aktion (Tür, einsteigen, festnehmen, versorgen – teils halten) · <b>F</b> „Polizei! Hände hoch!“ rufen<br>
   <b>Q</b> Tür eintreten · <b>G</b> Blendgranate · <b>R</b> nachladen · <b>1–3</b> Waffe · <b>H</b> Martinshorn · <b>Leertaste</b> Handbremse<br>
   <b>T</b> Funk-Chat · <b>M</b> Karte · <b>Tab</b> Punkte · <b>Esc</b> schließen</div>
@@ -1307,9 +1344,9 @@ function updateHud(dt){
   hudT-=dt;if(hudT>0&&!UI.dirty)return;hudT=.25;
   const W=WEAP[P.w],a=P.ammo[P.w]||[0,0];const c=myCar();
   let h='';if(P.st==='down')h=`<div class="down">VERWUNDET – Kollegen können dich versorgen.<br>Rückkehr zur Wache in ${Math.max(0,Math.ceil(45-P.downT))} s</div>`;
-  else if(c)h=`<div class="wname">${amDriver()?'🚓 Fahrer':'🚓 Beifahrer'}</div><div class="small">${Math.round(Math.abs(c.v)*7)} km/h ${amDriver()?`· Martinshorn ${c.sir?'AN':'aus'} [H]`:''}</div>`;
+  else if(c)h=`<div class="wname">${amDriver()?'🚓 Fahrer':'🚓 Beifahrer'}</div><div class="small">${Math.round(Math.abs(c.v)*7.2)} km/h ${amDriver()?`· Martinshorn ${c.sir?'AN':'aus'} [H]`:''}</div>`;
   else h=`<div class="wname">${esc(W.n)}${P.relT>0?' <span class="small">lädt…</span>':''}</div><div class="ammo">${a[0]}<span class="small"> / ${a[1]}</span></div><div class="slots">${P.slots.map((w,i)=>`<span class="${w===P.w?'on':''}">${i+1} ${esc(WEAP[w].n.split(' ')[0])}</span>`).join('')}<span>G ✸×${P.flash}</span></div>`;
-  h+=`<div class="bars"><div class="bar hp"><div style="width:${P.hp}%"></div></div><div class="bar ar"><div style="width:${P.arm}%"></div></div></div>`;
+  h+=`<div class="bars"><div class="bar hp"><div style="width:${P.hp}%"></div></div><div class="bar ar"><div style="width:${P.arm}%"></div></div>${c?'':`<div class="bar st"><div style="width:${Math.round(P.stam*100)}%"></div></div>`}</div>${P.sneak&&!c?'<div class="small">🤫 schleichen</div>':''}`;
   $('#hud').innerHTML=h;
   // Einsatz
   let o='';if(!M||M.st==='lobby')o=`<b>DIENSTBEGINN</b><div class="small">Dienstplan im Besprechungsraum (oder 📋 oben) · Ausrüstung in der Waffenkammer</div>`;
@@ -1331,11 +1368,11 @@ function applyTouch(){const on=touchWanted();INPUT.touch=on;$('#touch').hidden=!
   function setKnob(el,ox,oy,dx,dy){el.style.display='block';el.style.left=(ox-50)+'px';el.style.top=(oy-50)+'px';el.firstElementChild.style.transform=`translate(${dx}px,${dy}px)`}
   T.addEventListener('touchstart',e=>{for(const t of e.changedTouches){if(t.target.closest('.tb'))continue;
       if(t.clientX<innerWidth*.45&&L.id==null){L.id=t.identifier;L.ox=t.clientX;L.oy=t.clientY;setKnob(knobL,L.ox,L.oy,0,0)}
-      else if(t.clientX>=innerWidth*.45&&Rr.id==null){Rr.id=t.identifier;Rr.ox=t.clientX;Rr.oy=t.clientY;setKnob(knobR,Rr.ox,Rr.oy,0,0)}}e.preventDefault()},{passive:false});
+      else if(t.clientX>=innerWidth*.45&&Rr.id==null){Rr.id=t.identifier;INPUT.aimIdle=false;Rr.ox=t.clientX;Rr.oy=t.clientY;setKnob(knobR,Rr.ox,Rr.oy,0,0)}}e.preventDefault()},{passive:false});
   T.addEventListener('touchmove',e=>{for(const t of e.changedTouches){
       if(t.identifier===L.id){let dx=t.clientX-L.ox,dy=t.clientY-L.oy;const d=Math.hypot(dx,dy);if(d>45){dx*=45/d;dy*=45/d}INPUT.mx=dx/45;INPUT.my=dy/45;setKnob(knobL,L.ox,L.oy,dx,dy)}
       if(t.identifier===Rr.id){let dx=t.clientX-Rr.ox,dy=t.clientY-Rr.oy;const d=Math.hypot(dx,dy);if(d>8)INPUT.aim=Math.atan2(dy,dx);if(d>45){dx*=45/d;dy*=45/d}INPUT.fire=d>32;setKnob(knobR,Rr.ox,Rr.oy,dx,dy)}}e.preventDefault()},{passive:false});
-  const end=e=>{for(const t of e.changedTouches){if(t.identifier===L.id){L.id=null;INPUT.mx=INPUT.my=0;knobL.style.display='none'}if(t.identifier===Rr.id){Rr.id=null;INPUT.fire=false;knobR.style.display='none'}}};
+  const end=e=>{for(const t of e.changedTouches){if(t.identifier===L.id){L.id=null;INPUT.mx=INPUT.my=0;knobL.style.display='none'}if(t.identifier===Rr.id){Rr.id=null;INPUT.fire=false;INPUT.aimIdle=true;knobR.style.display='none'}}};
   T.addEventListener('touchend',end);T.addEventListener('touchcancel',end);
   const btn=(id,down,up)=>{const b=$(id);b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();b.classList.add('on');down&&down()},{passive:false});
     b.addEventListener('touchend',e=>{e.preventDefault();b.classList.remove('on');up&&up()});b.addEventListener('touchcancel',()=>{b.classList.remove('on');up&&up()})};
