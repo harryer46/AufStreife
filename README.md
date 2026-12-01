@@ -2,7 +2,7 @@
 
 **▶ Jetzt spielen: https://harryer46.github.io/AufStreife/**
 
-Koop-Top-Down-Polizeispiel im Browser: Dienstantritt auf dem Revier, Schicht-Lobby, Waffenkammer, Funksprüche der Leitstelle, Streifenwagen mit Martinshorn, offene Stadt mit ~110 Passanten, Verkehr und Nebeneinsätzen.
+Koop-Top-Down-Polizeispiel im Browser im **echten Stuttgarter Kessel** (OpenStreetMap, ca. 3,4 × 4 km, 1 Kachel ≈ 2 m): Dienstantritt auf einem der vier Innenstadt-Reviere, Schicht-Lobby, Waffenkammer, Funksprüche der Leitstelle, Streifenwagen mit Martinshorn, Verkehr und Passanten auf den echten Straßen, Nebeneinsätze.
 Vorbilder: Ready or Not, SWAT, Door Kickers, Prison Architect (Optik).
 Alles steckt in **einer Datei: `index.html`** – kein Server, keine Kosten. Multiplayer wie bei Pocket Peasants.
 
@@ -26,12 +26,19 @@ Der TURN-Worker (`pp-turn…workers.dev`) erlaubt standardmäßig `https://harry
 - WebRTC direkt zwischen den Spielern (Trystero über Nostr-Relays), TURN als Ausweich-Relay (Cloudflare-Worker + Metered).
 - **Host = wer am längsten im Raum ist** (★, „Schichtleiter“). Er simuliert NPCs, Verkehr und Einsätze. Geht er, übernimmt automatisch der Nächste mit dem letzten Stand.
 - Jeder Spieler steuert seinen Polizisten selbst; der Fahrer steuert den Streifenwagen.
-- Jeder bekommt nur NPCs in seiner Nähe übertragen (Einsatz-NPCs immer). Gemessen: ca. **3–4 KB/s pro Mitspieler** beim Host, also grob 12–15 MB pro Stunde und Spieler, die über TURN laufen.
+- Jeder bekommt nur NPCs in seiner Nähe übertragen (Einsatz-NPCs immer). Gemessen: ca. **2–4 KB/s pro Mitspieler** beim Host, also grob 7–15 MB pro Stunde und Spieler, die über TURN laufen.
 - Inaktive Spieler werden nach 10 Min. (in der Schicht 30 Min.) getrennt, um Datenvolumen zu sparen.
+
+## Karte
+
+- **Stuttgart-Kessel** aus OpenStreetMap: echte Straßen (mit Namen), 21.000 Gebäude mit generierten Räumen, Türen und Fenstern, Parks, Eckensee, Feuersee, Gleisfeld am Hauptbahnhof, Straßenbäume.
+- **Dienststellen:** Polizeirevier 1 Theodor-Heuss-Straße · Revier 2 Wolframstraße · Revier 3 Gutenbergstraße · Revier Böheimstraße. Der Schichtleiter wählt im Dienstplan, auf welchem Revier die Schicht beginnt.
+- Einsätze finden an echten Adressen statt (Banken, Kneipen, Tankstellen, Kioske, Wohnhäuser), meist 100–800 m vom Revier entfernt.
+- Kartendaten: © OpenStreetMap-Mitwirkende, Lizenz ODbL (openstreetmap.org/copyright). Innenräume sind erfunden.
 
 ## Spielablauf
 
-1. **Revier:** Wache (Spawn), **Waffenkammer** (Primärwaffe MP5/Mehrzweckgewehr, Weste, Blendgranaten, Taser), **Besprechung** mit Dienstplan (= Lobby).
+1. **Revier:** Wache (Spawn), **Waffenkammer** (Waffenregal) (Primärwaffe MP5/Mehrzweckgewehr, Weste, Blendgranaten, Taser), **Besprechung** mit Dienstplan (= Lobby).
 2. **Dienstplan:** Einsätze (1–8), Schwierigkeit, Eigenbeschuss, Einsatzarten. „Bereit melden“; der Schichtleiter startet.
 3. **Funkspruch** der Leitstelle (wird vorgelesen) → roter Pfeil/Marker → Hof → Streifenwagen (bis 4 Personen) → hinfahren.
 4. **Einsatz:** Rufen (F), Türen öffnen/eintreten, Blendgranate, Taser. Wer sich ergibt, bekommt Handschellen (E halten). Geiseln befreien, Zivilisten sichern.
@@ -54,4 +61,4 @@ Maßstab 1 Kachel ≈ 2 m. Passanten gehen ca. 5 km/h, Jogger 10 km/h, Poliziste
 
 ## Entwicklung
 
-Quellcode in `src/` (Module wie bei Pocket Peasants), bauen mit `python3 src/build.py` → `index.html` (+ `test/test.html` mit Mock-Netz für lokale Tests mit mehreren Tabs).
+Karte neu erzeugen: `python3 osm/build_map.py` (aus `osm/kessel_osm.json`). Quellcode in `src/` (Module wie bei Pocket Peasants), bauen mit `python3 src/build.py` → `index.html` (+ `test/test.html` mit Mock-Netz für lokale Tests mit mehreren Tabs).

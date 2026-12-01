@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Police Simulator</title>
+<style>
+/*@inc css/fonts.css*/
+</style>
+<style>
+/*@inc css/main.css*/
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="topbar"><span class="tbrand">POLICE <b>SIMULATOR</b></span><span id="hon"></span><span class="chip" id="hshift"></span><span class="tsp"></span><button id="bShift" title="Dienstplan / Lobby">📋<span class="tl"> SCHICHT</span></button><button id="bMap" title="Karte (M)">🗺</button><button id="bSet" title="Einstellungen">⚙</button></div>
+<canvas id="mini" width="170" height="130"></canvas>
+<div id="obj"></div>
+<div id="radio"><div id="rlog"></div></div>
+<div id="hud"></div>
+<div id="prompt" hidden></div>
+<div id="chatbar" hidden><input id="chatin" maxlength="140" placeholder="Funk an alle … (Enter senden)"></div>
+<div id="panel" hidden></div>
+<div id="score" hidden></div>
+<div id="bigmap" hidden><canvas></canvas></div>
+<div id="touch" hidden>
+ <div class="tj" id="tjl"><i></i></div><div class="tj" id="tjr"><i></i></div>
+ <div class="tbs"><button class="tb" id="tbE">E<small></small></button><button class="tb" id="tbF">📢</button><button class="tb" id="tbR">R</button>
+ <button class="tb" id="tbQ">🦶</button><button class="tb" id="tbG">✸</button><button class="tb" id="tbW">⟳</button></div>
+</div>
+<div id="toast"></div><div id="errbox"></div>
+<div id="start"><div class="box">
+ <div class="lights"><i></i><i></i></div>
+ <h1>POLICE<br><span>SIMULATOR</span></h1>
+ <div class="small" style="text-align:center">Koop-Streife · Einsätze · Festnahmen</div>
+ <label>Dein Name<input id="sname" maxlength="16" autocomplete="off" placeholder="z. B. POK Müller"></label>
+ <label>Farbe (Namensschild)</label><div id="scol"></div>
+ <div id="spwf"><label>Passwort<input id="spw" type="password" autocomplete="off"></label></div>
+ <button class="btn" id="sgo">🚓 DIENST ANTRETEN</button>
+ <div class="info">Karte: Stuttgart-Kessel, © OpenStreetMap-Mitwirkende (ODbL).<br>Raum: <span id="sroom"></span>. Alle mit demselben Link und Passwort spielen zusammen (bis 8).<br>
+ PC: WASD + Maus, E Aktion, F rufen, Q Tür eintreten, G Blendgranate. Handy: Querformat, linker Daumen laufen, rechter Daumen zielen/schießen.</div>
+</div></div>
+<script>
+/*@inc ../tools/trystero.bundle.js*/
+</script>
+<script>
+'use strict';
+//@inc js/00_config.js
+//@inc js/01_util.js
+//@inc js/data/kessel_map.js
+//@inc js/02_map.js
+//@inc js/03_audio.js
+//@inc js/04_state.js
+//@inc js/05_net.js
+//@inc js/06_player.js
+//@inc js/07_world.js
+//@inc js/08_missions.js
+//@inc js/09_render.js
+//@inc js/10_ui.js
+//@inc js/11_touch.js
+//@inc js/12_main.js
+</script>
+</body>
+</html>
