@@ -1,5 +1,7 @@
 # Police Simulator
 
+**▶ Jetzt spielen: https://harryer46.github.io/AufStreife/**
+
 Koop-Top-Down-Polizeispiel im Browser: Dienstantritt auf dem Revier, Schicht-Lobby, Waffenkammer, Funksprüche der Leitstelle, Streifenwagen mit Martinshorn, offene Stadt mit ~110 Passanten, Verkehr und Nebeneinsätzen.
 Vorbilder: Ready or Not, SWAT, Door Kickers, Prison Architect (Optik).
 Alles steckt in **einer Datei: `index.html`** – kein Server, keine Kosten. Multiplayer wie bei Pocket Peasants.
@@ -15,7 +17,7 @@ Der TURN-Worker (`pp-turn…workers.dev`) erlaubt standardmäßig `https://harry
 
 ## Zugang
 
-- **Passwort der Woche** = dasselbe wie bei Pocket Peasants (gleiche Hash-Liste, wechselt montags). Es ist zugleich der Schlüssel für den P2P-Raum.
+- **Passwort:** fest, nur privat weitergeben (nicht ins Repo schreiben). Im Code liegt nur ein Hash. Es ist zugleich der Schlüssel für den P2P-Raum.
 - Öffentlicher Raum: einfach den Link öffnen. **Privat:** `…/AufStreife/?room=meinetruppe` oder im Dienstplan „RAUM WECHSELN“.
 - Bis zu **8 Spieler** pro Raum.
 

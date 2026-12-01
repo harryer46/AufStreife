@@ -113,7 +113,7 @@ body.touchui #prompt{bottom:auto;top:46px}
  <div class="small" style="text-align:center">Koop-Streife · Einsätze · Festnahmen</div>
  <label>Dein Name<input id="sname" maxlength="16" autocomplete="off" placeholder="z. B. POK Müller"></label>
  <label>Farbe (Namensschild)</label><div id="scol"></div>
- <div id="spwf"><label>Passwort der Woche<input id="spw" type="password" autocomplete="off" placeholder="gleiches wie Pocket Peasants"></label></div>
+ <div id="spwf"><label>Passwort<input id="spw" type="password" autocomplete="off"></label></div>
  <button class="btn" id="sgo">🚓 DIENST ANTRETEN</button>
  <div class="info">Raum: <span id="sroom"></span>. Alle mit demselben Link und Passwort spielen zusammen (bis 8).<br>
  PC: WASD + Maus, E Aktion, F rufen, Q Tür eintreten, G Blendgranate. Handy: Querformat, linker Daumen laufen, rechter Daumen zielen/schießen.</div>
@@ -151,13 +151,11 @@ const TURN_CONFIG = {
 
 /* ===================== VERSION ===================== */
 // bei jeder Veröffentlichung erhöhen. Nur Spieler mit gleicher Version sehen sich.
-const VERSION='0.1.0';
-// Zugangspasswort: dasselbe Wochenpasswort wie Pocket Peasants (wechselt montags 00:00). Hier liegen nur die Hashes.
-// Das Passwort ist zugleich der Schlüssel für den P2P-Raum: ohne aktuelles Passwort keine Verbindung.
-const PW_KEY='polsim_pw',PW_W0=Date.UTC(2026,10,16),PW_WH=[3239358969,4147130060,2718625794,3495965776,1618054998,4028240764,3044289461,1207180107,4242648729,353861226,2672313786,600614717,407529519,2270237167,3207113251,1525244515,870970040,319006638,3847934078,944313310,2153038366,3950944742,2733334548,4002544240,2736690288,645338530,1884329338,4268902487,2483246182,3828308270,2182929315,3152020422,1311886195,3461060417,3407580460,2544240283,1017220184,1277844250,4288535363,461397931,853058720,2065298771,219387161,3215594984,1108518435,2250837220,3171827014,1035538317,1537090466,1716649754,2848461661,1266925999,653943759,1307642793,3319845926,629631788,4180878311,1080582197,4114403588,2360104553,3811730973,3337788437,695971354,2424950805],MAX_ROOM=8;
-function pwWeek(){const n=new Date();return Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-PW_W0)/6048e5)}
+const VERSION='0.1.1';
+// Zugangspasswort (fest). Hier liegt nur der Hash. Das Passwort ist zugleich der Schlüssel für den P2P-Raum.
+const PW_KEY='polsim_pw',PW_H=3515154591,MAX_ROOM=8;
 function pwHash(s){let h=2166136261;s='knast:'+s;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-function pwCheck(v){if(!v)return false;if(typeof window!=='undefined'&&window.PW_TEST&&v==='TEST')return true;const w=pwWeek();return w>=0&&w<PW_WH.length&&pwHash(v)===PW_WH[w]}
+function pwCheck(v){if(!v)return false;if(typeof window!=='undefined'&&window.PW_TEST&&v==='TEST')return true;return pwHash(String(v).trim().toUpperCase())===PW_H}
 function pwGet(){try{const v=localStorage.getItem(PW_KEY)||'';return pwCheck(v)?v:''}catch(e){return''}}
 function pwOK(){return!!pwGet()}
 /* ===================== UTIL ===================== */
@@ -1222,7 +1220,7 @@ function shiftHtml(){const host=isHost();const c=M?M.cfg:newShift().cfg;const st
   const link=location.origin+location.pathname+(ROOM_ID==='wache'?'':'?room='+ROOM_ID);
   let h=`<h2>📋 DIENSTPLAN</h2><div class="small">${st==='lobby'?'Schicht noch nicht begonnen.':st==='debrief'?'Einsatzbericht läuft.':st==='return'?'Rückkehr zur Wache.':`Schicht läuft – Einsatz ${M.n}/${c.n}: ${esc(M.mis?M.mis.title:'')}`} Schichtleiter (★) ist, wer am längsten im Dienst ist.</div>
   <div class="sec">KOLLEGEN IM RAUM „${esc(ROOM_ID.toUpperCase())}“</div>${playerRows()}
-  <div class="small" style="margin:6px 0">Einladen: Link teilen <span class="link">${esc(link)}</span> (Passwort der Woche nötig)</div>
+  <div class="small" style="margin:6px 0">Einladen: Link teilen <span class="link">${esc(link)}</span> (Passwort nötig)</div>
   <div class="lrow"><input id="proom" maxlength="32" placeholder="privater Raumname"><button class="btn ghost" id="pgo">RAUM WECHSELN</button></div>
   <div class="sec">EINSTELLUNGEN ${host?'':'<span class="small">(nur Schichtleiter)</span>'}</div>
   <div class="cfg"><span>Einsätze</span>${seg('cn',[[1,'1'],[2,'2'],[3,'3'],[5,'5'],[8,'8']],c.n,!host||st!=='lobby')}</div>
@@ -1365,7 +1363,7 @@ function startScreen(){load();const s=$('#start');
   if(pwOK())$('#spwf').style.display='none';
   $('#sroom').textContent=ROOM_ID==='wache'?'öffentliche Wache':'privater Raum „'+ROOM_ID+'“';
   const go=()=>{const name=cleanName($('#sname').value);if(!$('#sname').value.trim()){toast('Bitte einen Namen eingeben');$('#sname').focus();return}
-    if(!pwOK()){const v=($('#spw').value||'').trim().toUpperCase();if(!pwCheck(v)){toast('Falsches Passwort – es wechselt jeden Montag (gleiches wie Pocket Peasants).');$('#spw').focus();return}try{localStorage.setItem(PW_KEY,v)}catch(e){}}
+    if(!pwOK()){const v=($('#spw').value||'').trim().toUpperCase();if(!pwCheck(v)){toast('Falsches Passwort.');$('#spw').focus();return}try{localStorage.setItem(PW_KEY,v)}catch(e){}}
     ME={name,color:col,load:ME&&ME.load?ME.load:defaultLoad()};save();s.hidden=true;startGame()};
   $('#sgo').onclick=go;['sname','spw'].forEach(id=>$('#'+id).addEventListener('keydown',e=>{if(e.key==='Enter')go()}));
   applyTouch()}
