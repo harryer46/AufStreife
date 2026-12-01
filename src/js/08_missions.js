@@ -64,7 +64,7 @@ function onMChange(old){UI.dirty=true;if(!M)return;
   if(old&&old.st==='lobby'&&M.st==='brief'){equip();addRadio('Schicht beginnt – Ausrüstung aufgefüllt.','sys')}
   if(M.st==='debrief'&&(!old||old.st!=='debrief'))UI.open('debrief');
   if(M.st==='lobby'&&old&&old.st==='debrief')UI.closeAll()}
-function objPos(){if(!M||!M.mis){const c=myCall();return c?{x:c.x,y:c.y}:null}if(M.mis.car){const c=CARS.get(M.mis.car);if(c&&!c.bailed&&c.k==='sus')return{x:c.x,y:c.y}}return{x:M.mis.x,y:M.mis.y}}
+function objPos(){if(!M||!M.mis){const c=myCall();return c?{x:c.x,y:c.y}:NAV?{x:NAV.x,y:NAV.y}:null}if(M.mis.car){const c=CARS.get(M.mis.car);if(c&&!c.bailed&&c.k==='sus')return{x:c.x,y:c.y}}return{x:M.mis.x,y:M.mis.y}}
 function misCounts(){const r={sus:0,susDone:0,hos:0,hosDone:0,civ:0,civDone:0};for(const n of NPCS.values()){if(!isMis(n))continue;
   if(n.k==='sus'){r.sus++;if(['cuffed','dead'].includes(n.st))r.susDone++}else if(n.k==='hos'){r.hos++;if(['free','dead'].includes(n.st))r.hosDone++}else if(n.k==='civ'){r.civ++;if(['secured','dead'].includes(n.st))r.civDone++}}return r}
 function scoreOf(s){s=s||{};return(s.arr||0)*100+(s.neut||0)*25+(s.res||0)*50-(s.unauth||0)*150-(s.civ||0)*200-(s.down||0)*40}

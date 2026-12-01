@@ -46,6 +46,13 @@ table.rep{width:100%;border-collapse:collapse;margin-top:8px}table.rep td,table.
 .tlog{background:#0b0d16;border:2px solid #000;padding:4px 6px;margin:6px 0;max-height:190px;overflow:auto;font-size:17px;line-height:1.1}.tlog .me{color:#9cc8ff}.tlog .npc{color:#e9e6dc}
 .topts{display:grid;grid-template-columns:1fr 1fr;gap:5px}.topts .btn{text-align:left;font-size:16px;box-shadow:2px 2px 0 #000}
 .pr1{color:#ff5252}.pr2{color:#ff9f1a}.pr3{color:#ffd84d}#hver{font-size:14px;color:#9aa1bd}
+#bigmap{display:block!important;background:#14161c}#bigmap[hidden]{display:none!important}#bmc{position:absolute;inset:0;width:100%;height:100%;border:none;cursor:grab;touch-action:none}
+.mapbar{position:absolute;left:10px;top:44px;width:min(420px,70vw);z-index:2}.mapbar input{width:100%;background:#0b0d16;border:3px solid #000;color:#e9e6dc;font-family:inherit;font-size:20px;padding:5px 8px;box-shadow:3px 3px 0 #000}
+#mres{background:#14141f;border:2px solid #000;max-height:50vh;overflow:auto}#mres:empty{display:none}.mhit{padding:4px 8px;cursor:pointer;border-bottom:1px solid #2a2d40}.mhit:hover{background:#2a2d40}
+.mapbtns{position:absolute;right:10px;top:44px;display:flex;flex-direction:column;gap:6px;z-index:2}.mapbtns button,#gzoom button{background:#14141f;color:#fff;border:3px solid #000;box-shadow:2px 2px 0 #000;font-family:inherit;font-size:22px;min-width:42px;height:42px;cursor:pointer}
+.mapinfo{position:absolute;left:10px;bottom:8px;background:#000a;padding:2px 8px}
+#gzoom{position:fixed;right:8px;top:182px;display:flex;flex-direction:column;gap:5px;z-index:10}#gzoom button{min-width:34px;height:34px;font-size:18px}
+body.touchui #gzoom{top:auto;bottom:150px;right:auto;left:8px}
 .grade{font-size:24px;margin-top:8px}.grade b{font-family:'Press Start 2P',monospace;color:var(--accent);font-size:22px}
 #score{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);background:var(--panel);border:3px solid #000;padding:8px 12px;z-index:29}
 #score h2{font-family:'Press Start 2P',monospace;font-size:12px;color:var(--accent);margin:2px 0}

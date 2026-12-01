@@ -1,9 +1,9 @@
 /* ===================== OBERFLÄCHE ===================== */
 const UI={dirty:true,cur:null,score:false,
-  modal(){return!!this.cur||!$('#chatbar').hidden},
+  modal(){return!!this.cur||!$('#chatbar').hidden||MAPVW.open},
   open(k){this.cur=k;const el=$('#panel');el.hidden=false;el.dataset.k=k;this.renderPanel(true);SND.ui()},
-  closeAll(){this.cur=null;$('#panel').hidden=true;$('#bigmap').hidden=true;$('#chatbar').hidden=true;a_blur()},
-  toggleMap(){const b=$('#bigmap');b.hidden=!b.hidden;if(!b.hidden){const c=b.querySelector('canvas');c.width=Math.min(innerWidth-40,900);c.height=Math.min(innerHeight-80,700)}},
+  closeAll(){this.cur=null;$('#panel').hidden=true;if(MAPVW.open)closeMap();$('#chatbar').hidden=true;a_blur()},
+  toggleMap(){MAPVW.open?closeMap():openMap()},
   toggleScore(on){this.score=on;$('#score').hidden=!on;if(on)$('#score').innerHTML=reportHtml(false)},
   chatOpen(){$('#chatbar').hidden=false;$('#chatin').focus()},
   renderPanel(force){const el=$('#panel');if(!this.cur)return;const k=this.cur;
@@ -47,6 +47,7 @@ function bindPanel(k){
     document.querySelectorAll('#ag button').forEach(b=>b.onclick=()=>{L.flash=+b.dataset.v;upd()});document.querySelectorAll('#at button').forEach(b=>b.onclick=()=>{L.taser=b.dataset.v==='1';upd()});
     $('#aeq').onclick=()=>{equip();toast('Ausgerüstet – Munition und Weste aufgefüllt.');UI.closeAll()}}
   if(k==='settings'){$('#svol').oninput=e=>{SET.vol=+e.target.value;if(MASTER)MASTER.gain.value=SET.vol;save()};
+    document.querySelectorAll('#sq button').forEach(b=>b.onclick=()=>{SET.q=b.dataset.v==='auto'?'auto':+b.dataset.v;save();if(SET.q!=='auto')setQuality(SET.q);UI.renderPanel()});
     document.querySelectorAll('#stts button').forEach(b=>b.onclick=()=>{SET.tts=b.dataset.v==='1';save();UI.renderPanel()});
     document.querySelectorAll('#sytts button').forEach(b=>b.onclick=()=>{SET.yellTts=b.dataset.v==='1';save();UI.renderPanel()});
     document.querySelectorAll('#stouch button').forEach(b=>b.onclick=()=>{SET.touch=b.dataset.v==='a'?null:b.dataset.v==='1';save();applyTouch();UI.renderPanel()});
@@ -63,6 +64,7 @@ function armoryHtml(){const L=ME.load;return`<h2>🔫 WAFFENKAMMER</h2><div clas
   <button class="btn green" id="aeq">AUSRÜSTEN</button>`}
 function settingsHtml(){return`<h2>⚙ EINSTELLUNGEN</h2>
   <div class="cfg"><span>Lautstärke</span><input id="svol" type="range" min="0" max="1" step=".05" value="${SET.vol}"></div>
+  <div class="cfg"><span>Grafik</span>${seg('sq',[['auto','Auto'],['2','Hoch'],['1','Mittel'],['0','Niedrig']],SET.q==null?'auto':String(SET.q))}<span class="small">aktuell: ${['Niedrig','Mittel','Hoch'][QL]}</span></div>
   <div class="cfg"><span>Funk vorlesen</span>${seg('stts',[['1','An'],['0','Aus']],SET.tts?'1':'0')}</div>
   <div class="cfg"><span>Rufe sprechen</span>${seg('sytts',[['1','An'],['0','Aus']],SET.yellTts?'1':'0')}</div>
   <div class="cfg"><span>Touch-Steuerung</span>${seg('stouch',[['a','Automatisch'],['1','An'],['0','Aus']],SET.touch==null?'a':SET.touch?'1':'0')}</div>
@@ -116,6 +118,7 @@ function updateHud(dt){
   else if(M.st==='debrief')o=`<b>EINSATZBERICHT</b>`;
   else if(M.mis){const op=objPos();const cnt=misCounts();o=`<b>${M.st==='return'?'ZURÜCK ZUR WACHE':`EINSATZ ${M.n}/${M.cfg.n}`}</b><div class="mt">${esc(M.mis.title)}</div><div class="small">${esc(M.mis.addr||'')}${op?' · '+Math.round(dist(P.x,P.y,op.x,op.y)*2)+' m':''}</div>`;
     if(M.st!=='return'){const parts=[];if(cnt.sus)parts.push(`Täter ${cnt.susDone}/${cnt.sus}`);if(cnt.hos)parts.push(`Geiseln ${cnt.hosDone}/${cnt.hos}`);if(cnt.civ)parts.push(`Zivilisten ${cnt.civDone}/${cnt.civ}`);if(M.mis.car&&!cnt.sus)parts.push('Fahrzeug stoppen');o+=`<div class="small">${parts.join(' · ')}</div>`;if(M.st==='clear')o+=`<div class="ok">✓ Lage bereinigt</div>`}}
+  if(NAV)o+=`<div class="small" style="color:#3cc8ff">🧭 Navi: ${esc(NAV.label)} · ${Math.round(dist(P.x,P.y,NAV.x,NAV.y)*2)} m</div>`;
   const mc=myCall();if(mc&&(!M||!M.mis||M.st==='lobby')){o=`<b class="pr${mc.p}">AUFTRAG P${mc.p}</b><div class="mt">${esc(mc.title)}</div><div class="small">${esc(mc.addr)} · ${Math.round(dist(P.x,P.y,mc.x,mc.y)*2)} m</div>`+o}
   {const open=callsList().filter(c=>c.st!=='erledigt'&&c.typ!=='einsatz').length;if(open)o+=`<div class="small">📟 Leitstelle: ${open} offene Einsätze [L]</div>`}
   const ni=incList().length;if(ni)o+=`<div class="small" style="color:#ffcb3d">Nebeneinsätze: ${ni} (gelb auf der Karte)</div>`;

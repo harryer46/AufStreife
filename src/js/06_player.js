@@ -8,11 +8,11 @@ addEventListener('keydown',e=>{if(typing()){if(e.key==='Escape')a_blur();return}
 addEventListener('keyup',e=>{KEYS.delete(e.key.toLowerCase())});
 addEventListener('blur',()=>{KEYS.clear();MOUSE.down=false});
 function a_blur(){document.activeElement&&document.activeElement.blur()}
-function onKeyPress(k,e){if(!GAME_ON||UI.modal()){if(k==='escape')UI.closeAll();return}
+function onKeyPress(k,e){if(!GAME_ON||UI.modal()){if(k==='escape')UI.closeAll();else if(k==='m'&&MAPVW.open)closeMap();return}
   if(k==='f')yell();else if(k==='q')kickDoor();else if(k==='g')throwFlash();else if(k==='r')reload();else if(k==='h')toggleSiren();
   else if(k>='1'&&k<='7'){const w=P.slots[+k-1];if(w)switchW(w)}else if(k==='t'||k==='enter'){e.preventDefault();UI.chatOpen()}else if(k==='m')UI.toggleMap();else if(k==='l')UI.cur==='leit'?UI.closeAll():UI.open('leit');
   else if(k==='c'){P.sneak=!P.sneak;toast(P.sneak?'Schleichen an (leise, genauer)':'Schleichen aus',1200)}
-  else if(k==='+'||k==='='){CAM.zm=clamp(CAM.zm*1.15,.55,1.9)}else if(k==='-'){CAM.zm=clamp(CAM.zm/1.15,.55,1.9)}
+  else if(k==='+'||k==='='){CAM.zm=clamp(CAM.zm*1.15,.45,3)}else if(k==='-'){CAM.zm=clamp(CAM.zm/1.15,.45,3)}
   else if(k==='escape')UI.closeAll();else if(k==='tab')UI.toggleScore(true)}
 addEventListener('keyup',e=>{if(e.key==='Tab')UI.toggleScore(false)});
 function isDown(...ks){return ks.some(k=>KEYS.has(k))}

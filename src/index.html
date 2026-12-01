@@ -22,7 +22,11 @@
 <div id="chatbar" hidden><input id="chatin" maxlength="140" placeholder="Funk an alle … (Enter senden)"></div>
 <div id="panel" hidden></div>
 <div id="score" hidden></div>
-<div id="bigmap" hidden><canvas></canvas></div>
+<div id="bigmap" hidden><canvas id="bmc"></canvas>
+ <div class="mapbar"><input id="msearch" placeholder="🔍 Adresse, Straße oder Ort suchen …" autocomplete="off"><div id="mres"></div></div>
+ <div class="mapbtns"><button id="mzin" title="hineinzoomen">＋</button><button id="mzout" title="herauszoomen">－</button><button id="mme" title="auf mich zentrieren">◎</button><button id="mclr" title="Navi beenden">Ziel ✕</button><button id="mx" title="schließen (M)">✕</button></div>
+ <div class="mapinfo small">Ziehen = verschieben · Mausrad/Zwei Finger = Zoom · Tippen/Klicken = Navi-Ziel · <span id="mscale"></span> · © OpenStreetMap-Mitwirkende</div></div>
+<div id="gzoom"><button id="gzin" title="näher (+)">＋</button><button id="gzout" title="weiter weg (−)">－</button></div>
 <div id="touch" hidden>
  <div class="tj" id="tjl"><i></i></div><div class="tj" id="tjr"><i></i></div>
  <div class="tbs"><button class="tb" id="tbE">E<small></small></button><button class="tb" id="tbF">📢</button><button class="tb" id="tbR">R</button>
@@ -61,6 +65,7 @@
 //@inc js/13_talk.js
 //@inc js/14_traffic.js
 //@inc js/15_dispatch.js
+//@inc js/16_map.js
 //@inc js/12_main.js
 </script>
 </body>

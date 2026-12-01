@@ -64,7 +64,7 @@ Mit „Sprechen“ (oder E) kann jede Person angesprochen werden: begrüßen, Au
 
 ## Steuerung
 
-PC: **WASD** laufen/fahren · **Maus** zielen · **Linksklick** Waffe/Werkzeug benutzen · **Mausrad / + −** Zoom · **L** Leitstelle · **Shift** sprinten (Ausdauer) · **C** schleichen · **E** Aktion · **F** rufen · **Q** Tür eintreten · **G** / Rechtsklick Blendgranate · **R** nachladen · **1–3** Waffe · **H** Martinshorn · **Leertaste** Handbremse · **T** Funk-Chat · **M** Karte · **Tab** Punkte.
+PC: **WASD** laufen/fahren · **Maus** zielen · **Linksklick** Waffe/Werkzeug benutzen · **Mausrad / + −** Zoom · **L** Leitstelle · **Shift** sprinten (Ausdauer) · **C** schleichen · **E** Aktion · **F** rufen · **Q** Tür eintreten · **G** / Rechtsklick Blendgranate · **R** nachladen · **1–3** Waffe · **H** Martinshorn · **Leertaste** Handbremse · **T** Funk-Chat · **M** Stadtkarte (Ziehen, Mausrad/Zwei-Finger-Zoom, Adresssuche, Klick = Navi-Ziel) · **Tab** Punkte. Grafikqualität unter ⚙ (Auto/Hoch/Mittel/Niedrig).
 Handy (Querformat): linker Daumen laufen/lenken (ganz ausgelenkt = sprinten), rechter Daumen zielen (weit ziehen = schießen), Knöpfe für Aktion, Rufen/Martinshorn, Nachladen, Tür, Blendgranate, Waffenwechsel.
 
 ## Realismus
@@ -77,6 +77,7 @@ Karte neu erzeugen: `python3 osm/build_vec.py` (aus `osm/kessel_osm.json`, benö
 
 ## Versionen
 
+- **v0.3.1** – Bessere Leistung (Qualitätsstufen, Pixelbudget für Kartenkacheln, automatische Anpassung), Stadtkarte mit Zoom/Verschieben, Straßennamen und POIs, Adresssuche mit Navi-Route (Spielwelt, Minikarte, Karte), noch näherer Zoom plus Zoom-Knöpfe.
 - **v0.3.0** – Vektorwelt statt Kachelraster, Leitstelle mit Prioritäten und NPC-Einsatzkräften (Streife, RTW, Feuerwehr, SEK, Hubschrauber), Ampeln & Zebrastreifen, Gespräche mit Personen, Fäuste/Schlagstock/Handschellen, realistischer Wendekreis (~11 m), näherer Zoom (Mausrad), Minikarte/Karte vektoriell, prozedurale Details.
 - **v0.2.1** – Streifenwagen springt beim Aussteigen nicht mehr zurück.
 - **v0.2.0** – Stuttgart-Kessel aus OpenStreetMap, vier Reviere.
