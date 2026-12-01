@@ -165,7 +165,7 @@ const TURN_CONFIG = {
 
 /* ===================== VERSION ===================== */
 // bei jeder Veröffentlichung erhöhen. Nur Spieler mit gleicher Version sehen sich.
-const VERSION='0.3.2';
+const VERSION='0.3.3';
 // Zugangspasswort (fest). Hier liegt nur der Hash. Das Passwort ist zugleich der Schlüssel für den P2P-Raum.
 const PW_KEY='polsim_pw',PW_H=3515154591,MAX_ROOM=8;
 function pwHash(s){let h=2166136261;s='knast:'+s;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -1307,7 +1307,17 @@ function updateCam(dt){const minD=Math.min(VW,VH);const c=myCar();const want=(c?
   CAM.x=lerp(CAM.x,tx,Math.min(1,dt*8));CAM.y=lerp(CAM.y,ty,Math.min(1,dt*8));CAM.shake=Math.max(0,CAM.shake-dt*1.5)}
 
 let VISPOLY=[];
-function computeVis(){const R=P.car?36:22;const N=QS.rays[QL];const ox=P.x,oy=P.y;const pts=[];for(let i=0;i<N;i++){const a=i/N*Math.PI*2;const dx=Math.cos(a),dy=Math.sin(a);const r=raycast(ox,oy,dx,dy,R,1);const d=r.hit?r.d+.08:r.d;pts.push(ox+dx*d,oy+dy*d)}VISPOLY=pts}
+// Sichtpolygon als Vektor: Strahlen genau an die Ecken der sichtblockierenden Wände (±ε) plus Randkreis
+const VIS_ANG=new Float64Array(8192);let VIS_N=0,VIS_MS=0;
+function computeVis(){const t0=performance.now();const R=P.car?36:22;const ox=P.x,oy=P.y;let n=0;const A=VIS_ANG;
+  const NC=QS.rays[QL]>>1;for(let i=0;i<NC;i++)A[n++]=i/NC*Math.PI*2-Math.PI;
+  const E=1e-4,R2=R*R;eachSeg(ox-R,oy-R,ox+R,oy+R,i=>{if(!segActive(i,1))return;
+    for(let e=0;e<2;e++){const x=e?SX2[i]:SX1[i],y=e?SY2[i]:SY1[i];const dx=x-ox,dy=y-oy;if(dx*dx+dy*dy>R2)continue;if(n>8180)return false;const a=Math.atan2(dy,dx);A[n++]=a-E;A[n++]=a;A[n++]=a+E}
+    // Wand schneidet den Sichtkreis: Schnittpunkte ebenfalls als Strahlrichtungen
+  });
+  const S=A.subarray(0,n).sort();const pts=new Float32Array(n*2);let m=0,la=-9;
+  for(let k=0;k<n;k++){const a=S[k];if(a-la<2e-5)continue;la=a;const dx=Math.cos(a),dy=Math.sin(a);const r=raycast(ox,oy,dx,dy,R,1);const d=r.hit?r.d+.06:r.d;pts[m++]=ox+dx*d;pts[m++]=oy+dy*d}
+  VISPOLY=pts.subarray(0,m);VIS_N=m>>1;VIS_MS=VIS_MS*.9+(performance.now()-t0)*.1}
 function canSee(x,y){if(dist(P.x,P.y,x,y)>(P.car?36:22))return false;return los(P.x,P.y,x,y)}
 
 function W2S(x,y){return[(x-CAM.x)*CAM.z+VW/2,(y-CAM.y)*CAM.z+VH/2]}
@@ -1358,15 +1368,14 @@ function draw(){
 }
 // Sichtnebel: wird nur bei neuem Sichtfeld (20×/s) neu gezeichnet, dazwischen mit der Kamera verschoben
 const FOGM=1.3,FOGS=1/3;let FOG={x:0,y:0,z:1,ok:false};
-function renderFog(){const fw=Math.ceil(VW*FOGM*FOGS),fh=Math.ceil(VH*FOGM*FOGS);if(fogC.width!==fw||fogC.height!==fh){fogC.width=fw;fogC.height=fh}
-  const z=CAM.z,s=FOGS,x0=CAM.x-VW*FOGM/2/z,y0=CAM.y-VH*FOGM/2/z;fctx.setTransform(1,0,0,1,0,0);fctx.globalCompositeOperation='source-over';fctx.clearRect(0,0,fw,fh);fctx.fillStyle='rgba(6,8,14,.72)';fctx.fillRect(0,0,fw,fh);
-  fctx.globalCompositeOperation='destination-out';fctx.beginPath();const V=VISPOLY;for(let i=0;i<V.length;i+=2){const sx=(V[i]-x0)*z*s,sy=(V[i+1]-y0)*z*s;if(i)fctx.lineTo(sx,sy);else fctx.moveTo(sx,sy)}fctx.closePath();
-  const cx=(P.x-x0)*z*s,cy=(P.y-y0)*z*s,R=(P.car?36:22)*z*s;const g=fctx.createRadialGradient(cx,cy,R*.55,cx,cy,R);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');fctx.fillStyle=g;fctx.fill();
-  fctx.globalCompositeOperation='source-over';FOG={x:CAM.x,y:CAM.y,z,ok:true}}
-function drawFog(x0,y0,z){if(!FOG.ok)return;const k=z/FOG.z;const w=VW*FOGM*k,h=VH*FOGM*k;const sx=VW/2+(FOG.x-CAM.x)*z-w/2,sy=VH/2+(FOG.y-CAM.y)*z-h/2;
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.imageSmoothingEnabled=true;ctx.fillStyle='rgba(6,8,14,.72)';
-  if(sx>0)ctx.fillRect(0,0,sx,VH);if(sy>0)ctx.fillRect(0,0,VW,sy);if(sx+w<VW)ctx.fillRect(sx+w,0,VW-sx-w,VH);if(sy+h<VH)ctx.fillRect(0,sy+h,VW,VH-sy-h);
-  ctx.drawImage(fogC,sx,sy,w,h);ctx.imageSmoothingEnabled=false}
+function renderFog(){}
+function drawFog(x0,y0,z){const V=VISPOLY;if(!V.length)return;const R=P.car?36:22;const sh=0;
+  ctx.setTransform(DPR*z,0,0,DPR*z,(VW/2-CAM.x*z)*DPR,(VH/2-CAM.y*z)*DPR);const w=VW/z,h=VH/z;
+  const poly=()=>{ctx.moveTo(V[0],V[1]);for(let i=2;i<V.length;i+=2)ctx.lineTo(V[i],V[i+1]);ctx.closePath()};
+  ctx.fillStyle='rgba(6,8,14,.72)';ctx.beginPath();ctx.rect(x0-1,y0-1,w+2,h+2);poly();ctx.fill('evenodd');
+  // weicher Abfall zum Rand der Sichtweite
+  ctx.save();ctx.beginPath();poly();ctx.clip();const g=ctx.createRadialGradient(P.x,P.y,R*.55,P.x,P.y,R);g.addColorStop(0,'rgba(6,8,14,0)');g.addColorStop(1,'rgba(6,8,14,.72)');ctx.fillStyle=g;ctx.fillRect(P.x-R,P.y-R,R*2,R*2);ctx.restore();
+  ctx.setTransform(DPR,0,0,DPR,0,0)}
 function drawCar(c){if(c.k==='heli')return;if(c.k==='rtw'||c.k==='fw'||c.k==='sek')return drawBigCar(c);ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);const L=2.2,Wd=1.05;
   ctx.fillStyle='#0006';ctx.fillRect(-L/2+.08,-Wd/2+.1,L,Wd);
   ctx.fillStyle='#111';for(const[x,y]of[[.62,-.55],[.62,.43],[-.75,-.55],[-.75,.43]])ctx.fillRect(x,y,.38,.12);
@@ -2001,7 +2010,7 @@ function loop(){const t=now();let dt=(t-LT)/1000;LT=t;if(GAME_ON&&!document.hidd
     if(h)hostTick(dt);else{for(const n of NPCS.values()){if(n.k==='amb'||!n.tx)continue}}
     sendMove();
     const alive=new Set();for(const c of CARS.values())if(c.sir){alive.add(c.id);sirenUpdate(c.id,true,c.x,c.y)}sirenSweep(alive);
-    updateCam(dt);VIST-=dt;if(VIST<=0){computeVis();renderFog();VIST=QL?1/20:1/12}
+    updateCam(dt);computeVis();
     draw();prefetchChunks(t);MINIT-=dt;if(MINIT<=0){MINIT=.2;const mc=$('#mini');const r=mc.getBoundingClientRect();const w=Math.round(r.width*DPR),h=Math.round(r.height*DPR);if(mc.width!==w||mc.height!==h){mc.width=w;mc.height=h}drawMini(mc,w,h,false)}if(MAPVW.open)drawBigMap();navTick();
     updateHud(dt);
   }

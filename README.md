@@ -77,6 +77,7 @@ Karte neu erzeugen: `python3 osm/build_vec.py` (aus `osm/kessel_osm.json`, benö
 
 ## Versionen
 
+- **v0.3.3** – Sichtbereich als exaktes Vektor-Polygon (Strahlen genau an Wandecken, jedes Bild neu berechnet) statt gerastertem Nebelbild mit 20 Hz: scharfe Schattenkanten, kein Nachziehen mehr.
 - **v0.3.2** – Keine Sprachausgabe mehr (stattdessen Sprechblasen), Passanten springen vor heranfahrenden Autos seitlich weg, fliehen bei Schüssen oder suchen Deckung und warten ab, Gerede in Sprechblasen (Grüßen, Pöbeln, Betrunkene, Schaulustige), fliegender Tackle im Sprint mit Fäusten, Flackern der Karte behoben (Kachel-Cache ohne Verdrängen sichtbarer Stücke, Zoomstufen mit Hysterese).
 - **v0.3.1** – Bessere Leistung (Qualitätsstufen, Pixelbudget für Kartenkacheln, automatische Anpassung), Stadtkarte mit Zoom/Verschieben, Straßennamen und POIs, Adresssuche mit Navi-Route (Spielwelt, Minikarte, Karte), noch näherer Zoom plus Zoom-Knöpfe.
 - **v0.3.0** – Vektorwelt statt Kachelraster, Leitstelle mit Prioritäten und NPC-Einsatzkräften (Streife, RTW, Feuerwehr, SEK, Hubschrauber), Ampeln & Zebrastreifen, Gespräche mit Personen, Fäuste/Schlagstock/Handschellen, realistischer Wendekreis (~11 m), näherer Zoom (Mausrad), Minikarte/Karte vektoriell, prozedurale Details.

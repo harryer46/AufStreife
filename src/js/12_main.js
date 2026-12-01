@@ -39,7 +39,7 @@ function loop(){const t=now();let dt=(t-LT)/1000;LT=t;if(GAME_ON&&!document.hidd
     if(h)hostTick(dt);else{for(const n of NPCS.values()){if(n.k==='amb'||!n.tx)continue}}
     sendMove();
     const alive=new Set();for(const c of CARS.values())if(c.sir){alive.add(c.id);sirenUpdate(c.id,true,c.x,c.y)}sirenSweep(alive);
-    updateCam(dt);VIST-=dt;if(VIST<=0){computeVis();renderFog();VIST=QL?1/20:1/12}
+    updateCam(dt);computeVis();
     draw();prefetchChunks(t);MINIT-=dt;if(MINIT<=0){MINIT=.2;const mc=$('#mini');const r=mc.getBoundingClientRect();const w=Math.round(r.width*DPR),h=Math.round(r.height*DPR);if(mc.width!==w||mc.height!==h){mc.width=w;mc.height=h}drawMini(mc,w,h,false)}if(MAPVW.open)drawBigMap();navTick();
     updateHud(dt);
   }
