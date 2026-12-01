@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="topbar"><span class="tbrand">POLICE <b>SIMULATOR</b></span><span id="hon"></span><span class="chip" id="hshift"></span><span class="tsp"></span><button id="bShift" title="Dienstplan / Lobby">📋<span class="tl"> SCHICHT</span></button><button id="bMap" title="Karte (M)">🗺</button><button id="bSet" title="Einstellungen">⚙</button></div>
+<div id="topbar"><span class="tbrand">POLICE <b>SIMULATOR</b></span><span id="hon"></span><span class="chip" id="hshift"></span><span class="tsp"></span><button id="bShift" title="Dienstplan / Lobby">📋<span class="tl"> SCHICHT</span></button><button id="bLeit" title="Leitstelle (L)">📟</button><button id="bMap" title="Karte (M)">🗺</button><span class="chip" id="hver"></span><button id="bSet" title="Einstellungen">⚙</button></div>
 <canvas id="mini" width="170" height="130"></canvas>
 <div id="obj"></div>
 <div id="radio"><div id="rlog"></div></div>
@@ -32,7 +32,7 @@
 <div id="start"><div class="box">
  <div class="lights"><i></i><i></i></div>
  <h1>POLICE<br><span>SIMULATOR</span></h1>
- <div class="small" style="text-align:center">Koop-Streife · Einsätze · Festnahmen</div>
+ <div class="small" style="text-align:center">Koop-Streife · Einsätze · Festnahmen · <span id="sver"></span></div>
  <label>Dein Name<input id="sname" maxlength="16" autocomplete="off" placeholder="z. B. POK Müller"></label>
  <label>Farbe (Namensschild)</label><div id="scol"></div>
  <div id="spwf"><label>Passwort<input id="spw" type="password" autocomplete="off"></label></div>
@@ -47,7 +47,7 @@
 'use strict';
 //@inc js/00_config.js
 //@inc js/01_util.js
-//@inc js/data/kessel_map.js
+//@inc js/data/kessel_vec.js
 //@inc js/02_map.js
 //@inc js/03_audio.js
 //@inc js/04_state.js
@@ -58,6 +58,9 @@
 //@inc js/09_render.js
 //@inc js/10_ui.js
 //@inc js/11_touch.js
+//@inc js/13_talk.js
+//@inc js/14_traffic.js
+//@inc js/15_dispatch.js
 //@inc js/12_main.js
 </script>
 </body>

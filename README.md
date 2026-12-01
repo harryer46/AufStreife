@@ -1,4 +1,4 @@
-# Police Simulator
+# Police Simulator (Auf Streife)
 
 **▶ Jetzt spielen: https://harryer46.github.io/AufStreife/**
 
@@ -31,10 +31,22 @@ Der TURN-Worker (`pp-turn…workers.dev`) erlaubt standardmäßig `https://harry
 
 ## Karte
 
-- **Stuttgart-Kessel** aus OpenStreetMap: echte Straßen (mit Namen), 21.000 Gebäude mit generierten Räumen, Türen und Fenstern, Parks, Eckensee, Feuersee, Gleisfeld am Hauptbahnhof, Straßenbäume.
+- **Stuttgart-Kessel** aus OpenStreetMap, komplett als **Vektorwelt** (ab v0.3.0): Gebäude als Polygone mit generierten Räumen, Türen (1,2 m) und Fenstern, Straßen in echter Breite, Parks, Eckensee, Feuersee, Gleisfeld, Straßenbäume. Prozedurale Details: Schatten, Dächer, Bodenbeläge, Bordsteine, Gullydeckel, Laternen, Bänke, Mülleimer.
 - **Dienststellen:** Polizeirevier 1 Theodor-Heuss-Straße · Revier 2 Wolframstraße · Revier 3 Gutenbergstraße · Revier Böheimstraße. Der Schichtleiter wählt im Dienstplan, auf welchem Revier die Schicht beginnt.
 - Einsätze finden an echten Adressen statt (Banken, Kneipen, Tankstellen, Kioske, Wohnhäuser), meist 100–800 m vom Revier entfernt.
 - Kartendaten: © OpenStreetMap-Mitwirkende, Lizenz ODbL (openstreetmap.org/copyright). Innenräume sind erfunden.
+
+## Leitstelle, Verkehr, Einsatzkräfte (ab v0.3.0)
+
+- **Leitstelle [L] / 📟:** Liste aller offenen Einsätze mit Priorität (P1–P3), Status und eingesetzten Kräften. Spieler können Einsätze **übernehmen** (roter Pfeil führt hin) und **SEK, Hubschrauber, RTW oder Verstärkung anfordern**.
+- Einsätze entstehen automatisch: Schüsse, Verletzte, Verkehrsunfälle (auch durch Spieler), Gebäudebrände, verletzte Kollegen, Körperverletzung (auch durch Polizei), Nebeneinsätze und die Schicht-Einsätze.
+- **NPC-Einsatzkräfte** fahren mit Sonderrechten über das echte Straßennetz: Streifen (sichern, rufen, nehmen fest, schießen bei Bedarf), Rettungswagen (versorgen Verletzte, auch verwundete Spieler), Feuerwehr (löscht Brände), SEK (bei mehreren bewaffneten Tätern) und Polizeihubschrauber (verfolgt Flüchtige, macht Täter in seinem Lichtkegel sichtbar).
+- **Ampeln** an Hauptkreuzungen (Autos halten bei Rot/Gelb, Fußgänger queren bei Grün) und **Zebrastreifen** (Autos halten für Fußgänger). Verkehr fährt bei Martinshorn rechts ran.
+
+## Ausrüstung & Gespräche (ab v0.3.0)
+
+Zahlentasten: **1** Sprechen · **2** Fäuste · **3** Schlagstock · **4** Handschellen · **5** Taser · **6** Pistole · **7** Langwaffe.
+Mit „Sprechen“ (oder E) kann jede Person angesprochen werden: begrüßen, Ausweis verlangen (mit Abfrage, manche sind zur Festnahme ausgeschrieben oder flüchten), nach Beobachtungen fragen (Hinweise zum Einsatzort), weiterschicken, stehen bleiben lassen, mitnehmen (folgen), auf den Boden. Störer/Verdächtige: beruhigen, befragen, Platzverweis, Festnahme ankündigen, Gefesselte abführen.
 
 ## Spielablauf
 
@@ -48,11 +60,11 @@ Der TURN-Worker (`pp-turn…workers.dev`) erlaubt standardmäßig `https://harry
 
 **Nebeneinsätze** entstehen zufällig aus der Menge: Störer, Taschendiebe, Dealer (gelb auf der Karte).
 
-**Wertung (wie Ready or Not):** Festnahme +100 · Neutralisiert +25 · Befreit/gesichert +50 · Unverhältnismäßige Gewalt −150 (Schüsse auf Ergebene/Unbewaffnete) · Unbeteiligte verletzt −200 · Verwundet −40. Verwundete Kollegen können versorgt werden (E halten), sonst nach 45 s zurück auf die Wache.
+**Wertung (wie Ready or Not):**  Festnahme +100 · Neutralisiert +25 · Befreit/gesichert +50 · Unverhältnismäßige Gewalt −150 (Schüsse auf Ergebene/Unbewaffnete) · Unbeteiligte verletzt −200 · Verwundet −40. Verwundete Kollegen können versorgt werden (E halten), sonst nach 45 s zurück auf die Wache.
 
 ## Steuerung
 
-PC: **WASD** laufen/fahren · **Maus** zielen · **Linksklick** schießen · **Shift** sprinten (Ausdauer) · **C** schleichen · **E** Aktion · **F** rufen · **Q** Tür eintreten · **G** / Rechtsklick Blendgranate · **R** nachladen · **1–3** Waffe · **H** Martinshorn · **Leertaste** Handbremse · **T** Funk-Chat · **M** Karte · **Tab** Punkte.
+PC: **WASD** laufen/fahren · **Maus** zielen · **Linksklick** Waffe/Werkzeug benutzen · **Mausrad / + −** Zoom · **L** Leitstelle · **Shift** sprinten (Ausdauer) · **C** schleichen · **E** Aktion · **F** rufen · **Q** Tür eintreten · **G** / Rechtsklick Blendgranate · **R** nachladen · **1–3** Waffe · **H** Martinshorn · **Leertaste** Handbremse · **T** Funk-Chat · **M** Karte · **Tab** Punkte.
 Handy (Querformat): linker Daumen laufen/lenken (ganz ausgelenkt = sprinten), rechter Daumen zielen (weit ziehen = schießen), Knöpfe für Aktion, Rufen/Martinshorn, Nachladen, Tür, Blendgranate, Waffenwechsel.
 
 ## Realismus
@@ -61,4 +73,13 @@ Maßstab 1 Kachel ≈ 2 m. Passanten gehen ca. 5 km/h, Jogger 10 km/h, Poliziste
 
 ## Entwicklung
 
-Karte neu erzeugen: `python3 osm/build_map.py` (aus `osm/kessel_osm.json`). Quellcode in `src/` (Module wie bei Pocket Peasants), bauen mit `python3 src/build.py` → `index.html` (+ `test/test.html` mit Mock-Netz für lokale Tests mit mehreren Tabs).
+Karte neu erzeugen: `python3 osm/build_vec.py` (aus `osm/kessel_osm.json`, benötigt shapely). Quellcode in `src/` (Module wie bei Pocket Peasants), bauen mit `python3 src/build.py` → `index.html` (+ `test/test.html` mit Mock-Netz für lokale Tests mit mehreren Tabs).
+
+## Versionen
+
+- **v0.3.0** – Vektorwelt statt Kachelraster, Leitstelle mit Prioritäten und NPC-Einsatzkräften (Streife, RTW, Feuerwehr, SEK, Hubschrauber), Ampeln & Zebrastreifen, Gespräche mit Personen, Fäuste/Schlagstock/Handschellen, realistischer Wendekreis (~11 m), näherer Zoom (Mausrad), Minikarte/Karte vektoriell, prozedurale Details.
+- **v0.2.1** – Streifenwagen springt beim Aussteigen nicht mehr zurück.
+- **v0.2.0** – Stuttgart-Kessel aus OpenStreetMap, vier Reviere.
+- **v0.1.2** – realistische Geschwindigkeiten, Trägheit, Fahrphysik, Sprint/Schleichen.
+- **v0.1.1** – festes Passwort.
+- **v0.1.0** – erste Version.

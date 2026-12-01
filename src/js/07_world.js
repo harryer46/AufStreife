@@ -1,5 +1,5 @@
 /* ===================== WELT: Ereignisse, Host-Simulation, Abgleich ===================== */
-const NK=['sus','civ','hos','amb'],NS=['idle','alert','fight','flee','surr','stun','down','dead','cuffed','cower','secured','hostage','free','walk','panic','gone'],NW=['none','pistol','rifle','knife'];
+const NK=['sus','civ','hos','amb','cop','med','ff','sek'],NS=['idle','alert','fight','flee','surr','stun','down','dead','cuffed','cower','secured','hostage','free','walk','panic','gone','treat','spray'],NW=['none','pistol','rifle','knife'];
 const ROLES=['pas','jog','loit','drunk','thief','dealer','gaff'];
 const ROLE_LABEL={drunk:'Störer',thief:'Taschendieb',dealer:'Dealer'};
 const SKINS=['#f1c9a5','#d9a47a','#a86b45','#6b4429','#f5d7bd'],CLOTH=['#5b6b8c','#7a3b3b','#3b6b4a','#6b5b3b','#444','#8c7a5b','#2d4a6b','#6b3b6b','#999','#b5653a'];
@@ -21,13 +21,13 @@ function onEvent(from,d,local){
       else if(L[2]==='n'){const n=NPCS.get(L[3]);if(n&&d.w!=='taser'){addBlood(n.x,n.y);SND.hit(n.x,n.y)}if(n&&isHost())npcDamage(n,+L[4]||0,d.w,d.by)}
       else if(L[2]==='c'){addFx({k:'spark',x:ex,y:ey,dur:150});if(isHost())carDamage(L[3],(+L[4]||0)*.4)}
       else if(!L[2])addFx({k:'spark',x:ex,y:ey,dur:120})}
-    if(isHost())hearNoise(x,y,d.w==='taser'?4:18);return}
+    if(isHost()){hearNoise(x,y,d.w==='taser'?4:18);if(d.w!=='taser'&&!String(d.by||'').startsWith('n:u'))dispShot(x,y)}return}
   if(t==='mh'){if(d.p===MYID)hurtMe(+d.d||10);SND.punch(d.x/100,d.y/100);return}
   if(t==='yl'){const x=d.x/100,y=d.y/100;const src=from===MYID?P:PEERS.get(from);if(src)src.bubble={t:String(d.m||'Polizei!').slice(0,40),until:now()+1800};if(isHost())npcYell(x,y,from);return}
   if(t==='gr'){const g={k:'gren',x:d.x/100,y:d.y/100,x2:d.x2/100,y2:d.y2/100,dur:900};addFx(g);setTimeout(()=>flashBang(g.x2,g.y2,from),900);return}
   if(t==='dr'){if(isHost())hostDoor(d);return}
   if(t==='rv'){if(d.p===MYID&&P.st==='down'){P.st='ok';P.hp=45;P.downT=0;addRadio('Du wurdest versorgt. Weiter geht’s!','good')}return}
-  if(t==='dn'){const p=from===MYID?null:PEERS.get(from);addRadio(`${p?p.name:'Du'}: Kollege verwundet!`,'bad');if(isHost())stat(from).down++;return}
+  if(t==='dn'){const p=from===MYID?null:PEERS.get(from);addRadio(`${p?p.name:'Du'}: Kollege verwundet!`,'bad');if(isHost()){stat(from).down++;dispCopDown(from)}return}
   if(t==='cp'){const c=CARS.get(d.id);if(c&&!(P.car&&P.car.id===d.id&&amDriver())){c.x=c.tx=d.x/100;c.y=c.ty=d.y/100;c.a=c.ta=d.a/100;c.v=0;c.sir=d.s===1;c.drvBy=null}return}
   if(t==='chat'){const p=from===MYID?{name:ME.name,color:ME.color}:PEERS.get(from);if(p)addRadio(`${p.name}: ${String(d.m||'').slice(0,140)}`,'chat',p.color);return}
   if(t==='radio'){if(!local||from===MYID)radioIn(d.m,d.k);return}
@@ -36,6 +36,12 @@ function onEvent(from,d,local){
   if(t==='ro'){if(isHost())hostRunOver(d);return}
   if(t==='rm'){if(isHost())carDamage(d.c,+d.d||5);return}
   if(t==='cmd'){if(isHost())hostCmd(d,from);return}
+  if(t==='tk'){if(isHost())hostTalk(d);return}
+  if(t==='take'){if(isHost())hostTake(d);return}
+  if(t==='req'){if(isHost())hostReq(d);return}
+  if(t==='crash'){if(isHost())dispCrash(d.x/100,d.y/100,+d.v||5,false);return}
+  if(t==='say'){onSay(d);return}
+  if(t==='ml'){if(d.by!==MYID)SND.punch(d.x/100,d.y/100);if(d.by!==MYID)addFx({k:'swing',x:d.x/100,y:d.y/100,a:(d.a||0)/100,r:.8,dur:150});if(isHost()&&d.n)hostMelee(d);return}
 }
 function radioIn(m,k){addRadio(m,k||'radio');SND.radio();speak(String(m).replace(/^Leitstelle:\s*/,''),1.12,.95)}
 function hostRadio(m,k){ev({t:'radio',m,k})}
@@ -50,7 +56,7 @@ function flashBang(x,y,from){SND.bang(x,y);addFx({k:'flash',x,y,dur:600});
 const DOORLOCAL=new Map();
 function hostDoor(d){const D=DOORS[d.i];if(!D)return;if(d.op==='o'&&!D.locked)D.open=true;else if(d.op==='c'&&!D.broken)D.open=false;
   else if(d.op==='k'){if(D.locked&&!D.broken){if(Math.random()<.45){D.broken=true;D.open=true}}else if(!D.broken){D.open=true;if(Math.random()<.3)D.broken=true}
-    hearNoise(D.x+.5,D.y+.5,10);for(const n of NPCS.values())if(n.k==='sus'&&dist(n.x,n.y,D.x+.5,D.y+.5)<5&&n.st==='idle'){n.st='alert';n.react=.4+Math.random()*.5}}
+    pathDoorOpen();hearNoise(D.x,D.y,10);for(const n of NPCS.values())if(n.k==='sus'&&dist(n.x,n.y,D.x,D.y)<5&&n.st==='idle'){n.st='alert';n.react=.4+Math.random()*.5}}
   doorChanged(D);sendWorld(false)}
 function copPos(id){if(id===MYID)return{x:P.x,y:P.y};const p=PEERS.get(id);return p?{x:p.dx,y:p.dy}:null}
 function hostCuff(d){const n=NPCS.get(d.n);const c=copPos(d.by);if(!n||!c||dist(n.x,n.y,c.x,c.y)>2.2)return;const a=npcAction(n);if(!a)return;
@@ -65,15 +71,16 @@ function npcDamage(n,dmg,w,by){if(n.st==='dead'||n.st==='gone')return;const pid=
     if(innocent&&!n.flagged&&(w!=='taser'||n.k!=='amb')){n.flagged=1;stat(pid).civ++;hostRadio(`Leitstelle: Achtung, Unbeteiligter verletzt! Waffengebrauch prüfen.`,'bad')}
     else if(unauth&&!n.flagged){n.flagged=1;stat(pid).unauth++;hostRadio(`Leitstelle: Unverhältnismäßige Gewalt gemeldet (${nameOf(pid)}).`,'bad')}}
   if(w==='taser'){if(n.st!=='cuffed'){n.st='stun';n.stunT=5;n.morale=(n.morale||.6)-.35}WS_FORCE=true;return}
-  n.hp-=dmg;n.morale=(n.morale||.6)-.25;
+  n.hp-=dmg;n.morale=(n.morale||.6)-.25;if(n.hp<45&&!n.injCall){n.injCall=1;dispInjured(n);if(isCop&&n.k!=='sus')callAdd('gewalt',n.x,n.y,{title:'Schüsse auf Unbeteiligte'})}
   if(n.hp<=0){n.hp=0;const was=n.st;n.st='dead';if(isCop&&n.k==='sus'&&!n.flagged)stat(pid).neut++;WS_FORCE=true;return}
   if(n.k==='sus'&&(n.st==='idle'||n.st==='surr'&&!n.fake)){n.st='alert';n.react=.2}
   if(n.k==='sus'&&n.hp<45&&Math.random()<.5&&n.st!=='cuffed'){n.st='surr';n.wp='none';n.fake=false}
   if(n.k==='civ'&&n.st!=='secured')n.st='cower';if(n.k==='amb'){n.st='panic';n.panicT=8;n.px=n.x+(Math.random()-.5);n.py=n.y}
+  if(n.hp<45&&(n.k==='amb'||n.k==='civ'||n.k==='hos')){n.st='down';delete n.ord}
   WS_FORCE=true}
 function hostRunOver(d){const n=NPCS.get(d.n);if(!n||n.st==='dead'||n.st==='gone')return;const v=+d.v||5;
   if(n.k==='sus'){n.hp-=v*3;if(n.hp<=0){n.hp=1}n.st='stun';n.stunT=3;WS_FORCE=true;return}
-  n.hp-=v*10;if(!n.flagged){n.flagged=1;stat(d.by).civ++;hostRadio('Leitstelle: Fußgänger angefahren! Rettungsdienst ist alarmiert.','bad')}if(n.hp<=0){n.hp=0;n.st='dead'}else n.st=n.k==='amb'?'panic':'cower';WS_FORCE=true}
+  n.hp-=v*10;dispCrash(n.x,n.y,v,true);if(!n.injCall){n.injCall=1;dispInjured(n)}if(!n.flagged){n.flagged=1;stat(d.by).civ++;hostRadio('Leitstelle: Fußgänger angefahren! Rettungsdienst ist alarmiert.','bad')}if(n.hp<=0){n.hp=0;n.st='dead'}else n.st=n.hp<45?'down':n.k==='amb'?'panic':'cower';WS_FORCE=true}
 function carDamage(id,dmg){const c=CARS.get(id);if(!c||c.k!=='sus'||c.bailed)return;c.hp-=dmg;if(c.hp<=0)bailOut(c)}
 function hearNoise(x,y,r){for(const n of NPCS.values()){const d=dist(n.x,n.y,x,y);if(d>r)continue;
   if(n.k==='sus'&&n.st==='idle'){n.st='alert';n.react=.5+Math.random()*.7}
@@ -99,18 +106,20 @@ function moveNpc(n,tx,ty,sp,dt){const dx=tx-n.x,dy=ty-n.y,d=Math.hypot(dx,dy);if
   // Trägheit: Menschen beschleunigen mit ~3 m/s², bremsen schneller; jeder hat sein eigenes Tempo
   if(n.sv==null)n.sv=.85+Math.random()*.3;sp*=n.sv;n.cs=n.cs||0;n.cs+=clamp(sp-n.cs,-4*dt,1.6*dt);const s=Math.min(d,n.cs*dt);n.x+=dx/d*s;n.y+=dy/d*s;
   // Tür auf dem Weg öffnen
-  const fx=Math.floor(n.x+dx/d*.6),fy=Math.floor(n.y+dy/d*.6);if(tget(fx,fy)===T.DOOR){const D=doorAt(fx,fy);if(D&&!D.open&&!D.locked&&!D.broken){D.open=true;doorChanged(D)}}
-  collideCircle(n,.3);for(const car of CARS.values())pushOutOfCar(n,car,.3);return d<.15}
+  {const D=nearDoor(n.x+dx/d*.45,n.y+dy/d*.45,.45);if(D&&!D.open&&!D.locked&&!D.broken){D.open=true;doorChanged(D);pathDoorOpen()}}
+  collideCircle(n,.2);for(const car of CARS.values())if(Math.abs(car.x-n.x)<2&&Math.abs(car.y-n.y)<2)pushOutOfCar(n,car,.2);return d<.15}
 function followPath(n,gx,gy,sp,dt){if(!n.path||n.pathT<=0||n.pg!==Math.floor(gx)+','+Math.floor(gy)){n.path=findPath(n.x,n.y,gx,gy,5000);n.pathT=1.2;n.pg=Math.floor(gx)+','+Math.floor(gy);n.pi=1}
   n.pathT-=dt;if(!n.path){return moveNpc(n,gx,gy,sp,dt)}const w=n.path[Math.min(n.pi,n.path.length-1)];if(!w)return true;n.a=Math.atan2(w.y-n.y,w.x-n.x);if(moveNpc(n,w.x,w.y,sp,dt)){n.pi++;if(n.pi>=n.path.length)return true}return false}
 function npcShoot(n,c){const W=n.wp==='rifle'?{rof:.14,burst:3,pause:1.1,dmg:18}:{rof:.6,burst:1,pause:.25,dmg:20};
   const dd=dist(n.x,n.y,c.x,c.y);const diff=M&&M.cfg?M.cfg.diff:1;let hp=[.28,.4,.55][diff]*clamp(1.15-dd/22,.2,1)*(c.mov?.75:1)*(c.car?.6:1);
-  const hit=Math.random()<hp;const a=Math.atan2(c.y-n.y,c.x-n.x)+(hit?0:(Math.random()-.5)*.35);const dx=Math.cos(a),dy=Math.sin(a);const wall=raycast(n.x,n.y,dx,dy,26,bulletBlock);
-  let L;if(hit&&wall.d>dd-.3)L=[Math.round(c.x*100),Math.round(c.y*100),'p',c.id,W.dmg];else{let best=wall.d,hn=null;for(const o of NPCS.values()){if(o===n||o.st==='gone'||o.st==='dead')continue;const t=rayCircle(n.x,n.y,dx,dy,o.x,o.y,.36);if(t!=null&&t<best){best=t;hn=o}}
+  const hit=Math.random()<hp;const a=Math.atan2(c.y-n.y,c.x-n.x)+(hit?0:(Math.random()-.5)*.35);const dx=Math.cos(a),dy=Math.sin(a);const wall=raycast(n.x,n.y,dx,dy,26,1);
+  let L;if(hit&&wall.d>dd-.3)L=[Math.round(c.x*100),Math.round(c.y*100),c.npc?'n':'p',c.id,W.dmg];else{let best=wall.d,hn=null;for(const o of NPCS.values()){if(o===n||o.st==='gone'||o.st==='dead')continue;const t=rayCircle(n.x,n.y,dx,dy,o.x,o.y,.24);if(t!=null&&t<best){best=t;hn=o}}
     L=[Math.round((n.x+dx*best)*100),Math.round((n.y+dy*best)*100),hn?'n':'',hn?hn.id:'',hn?W.dmg:0]}
   const msg={t:'sh',w:n.wp==='rifle'?'mp5':'pistol',x:Math.round((n.x+Math.cos(n.a)*.4)*100),y:Math.round((n.y+Math.sin(n.a)*.4)*100),L:[L]};msg.by='n:'+n.id;if(ROOM)ROOM.ev(msg);onEvent('n:'+n.id,msg,true);
   n.burst=(n.burst||0)+1;if(n.burst>=W.burst){n.burst=0;n.fireT=W.pause+Math.random()*.5}else n.fireT=W.rof}
 function simNpc(n,dt){
+  if(n.unit)return simCrew(n,dt);
+  if(n.ord&&ordTick(n,dt))return;
   if(n.st==='dead'||n.st==='gone'||n.st==='cuffed'||n.st==='free'||n.st==='secured'||n.st==='hostage')return;
   if(n.morale==null)n.morale=n.k==='sus'?.6:.3;
   if(n.st==='stun'){n.stunT-=dt;if(n.stunT<=0){n.st=(n.k==='sus'&&(n.morale<.55||n.wp==='none'))?'surr':n.k==='sus'?'alert':'cower';if(n.st==='surr'){n.dropWp=n.wp;n.wp='none'}n.react=.4}return}
@@ -119,7 +128,8 @@ function simNpc(n,dt){
   // Verdächtige
   const diff=M&&M.cfg?M.cfg.diff:1;
   if(n.st==='surr'){n.surrT=(n.surrT||0)+dt;if(n.fake&&n.surrT>3){const near=copList().filter(c=>dist(c.x,c.y,n.x,n.y)<7);const watched=near.some(c=>Math.abs(angDiff(c.a,Math.atan2(n.y-c.y,n.x-c.x)))<.5);if(!watched&&Math.random()<dt*.4){n.st='fight';n.wp=n.dropWp||'pistol';n.fake=false;n.fireT=.4}}return}
-  const vis=visibleCops(n,18,n.st==='idle'?1.2:Math.PI);const tgt=vis[0];
+  const vis=visibleCops(n,18,n.st==='idle'?1.2:Math.PI);let tgt=vis[0];
+  if(!tgt&&UNITS.size&&n.st!=='idle'){let bo=null,bd=18;for(const o of NPCS.values()){if(!o.unit||o.st==='dead'||(o.k!=='cop'&&o.k!=='sek'))continue;const d=dist(o.x,o.y,n.x,n.y);if(d<bd&&los(n.x,n.y,o.x,o.y)){bd=d;bo=o}}if(bo)tgt={c:{id:bo.id,x:bo.x,y:bo.y,mov:true,npc:1},d:bd}}
   if(n.st==='idle'){if(n.wander==null||n.wander<0){n.wander=2+Math.random()*4;n.wa=Math.random()*6.28}n.wander-=dt;n.a=lerp(n.a,n.a+angDiff(n.a,n.wa),dt*2);
     if(tgt){n.st='alert';n.react=([1.1,.8,.55][diff])*(.7+Math.random()*.6)}return}
   if(n.st==='alert'){if(tgt){turnTo(n,Math.atan2(tgt.c.y-n.y,tgt.c.x-n.x),5,dt);n.lastX=tgt.c.x;n.lastY=tgt.c.y;n.lost=0;n.react-=dt;
@@ -131,7 +141,7 @@ function simNpc(n,dt){
       if(ranged){n.fireT=(n.fireT||0)-dt;if(al<.15&&n.fireT<=0)npcShoot(n,tgt.c);if(tgt.d>14)followPath(n,tgt.c.x,tgt.c.y,1.2,dt)}
       else{if(tgt.d>.85)moveNpc(n,tgt.c.x,tgt.c.y,2.6,dt);else{n.fireT=(n.fireT||0)-dt;if(n.fireT<=0){n.fireT=.9;const d={t:'mh',p:tgt.c.id,d:n.wp==='knife'?22:11,x:Math.round(n.x*100),y:Math.round(n.y*100)};d.by='n:'+n.id;if(ROOM)ROOM.ev(d);onEvent('n:'+n.id,d,true)}}}}
     else{n.lost=(n.lost||0)+dt;if(n.lastX!=null&&n.lost<6)followPath(n,n.lastX,n.lastY,ranged?1.1:1.9,dt);else if(n.lost>10)n.st='alert'}return}
-  if(n.st==='flee'){if(!n.fleeTo){for(let k=0;k<30;k++){const x=3+Math.random()*(MW-6),y=3+Math.random()*(MH-6);if(walkable(x|0,y|0)&&!insideBuilding(x,y)&&dist(x,y,n.x,n.y)>22){n.fleeTo={x,y};break}}if(!n.fleeTo)n.fleeTo={x:n.x,y:n.y}}
+  if(n.st==='flee'){if(!n.fleeTo){for(let k=0;k<30;k++){const x=3+Math.random()*(MW-6),y=3+Math.random()*(MH-6);if(!insideBuilding(x,y)&&dist(x,y,n.x,n.y)>22&&walkable(x,y)){n.fleeTo={x,y};break}}if(!n.fleeTo)n.fleeTo={x:n.x,y:n.y}}
     const done=followPath(n,n.fleeTo.x,n.fleeTo.y,2.8*(n.hp<60?.75:1),dt);
     if(done){const near=copList().some(c=>dist(c.x,c.y,n.x,n.y)<12);if(near){n.st='surr';n.dropWp=n.wp;n.wp='none'}else n.fleeTo=null}
     if(tgt&&tgt.d<2.2&&Math.random()<dt*.8&&n.wp==='none'){n.st='surr'}return}
@@ -152,7 +162,8 @@ function simAmb(n,dt){if(n.st==='dead'||n.st==='down')return;
   const p=n.pw[n.pi];let sp=n.r==='jog'?1.5:n.r==='drunk'?.4:.62+((n.sk%3)*.05);
   let tx=p[0],ty=p[1];if(n.r==='drunk'){const w=Math.sin(now()/600+n.sk*3);tx+=w*.4;ty+=w*.4}
   n.a=Math.atan2(ty-n.y,tx-n.x);const ox=n.x,oy=n.y;
-  if(moveNpc(n,tx,ty,sp,dt)||dist(n.x,n.y,p[0],p[1])<.45){n.pi++;if(n.pi>=n.pw.length)pedNext(n)}
+  if(n.cross!=null&&n.pi===0&&dist(n.x,n.y,p[0],p[1])>1.5&&!pedMayCross(n,n.cross,p[0],p[1])){n.cs=0;n.a=Math.atan2(p[1]-n.y,p[0]-n.x);return}
+  if(moveNpc(n,tx,ty,sp,dt)||dist(n.x,n.y,p[0],p[1])<.45){n.pi++;n.cross=null;if(n.pi>=n.pw.length){const node=edgeEnd(RE[n.pe],n.pd);pedNext(n);if(SIGS.has(node)){n.pi=0;n.cross=node}}}
   // hängt fest (Wand/Ecke)? → umdrehen
   n.stk=(Math.hypot(n.x-ox,n.y-oy)<sp*dt*.2)?(n.stk||0)+dt:0;if(n.stk>2){n.stk=0;n.pd=-n.pd;pedEnter(n,RE[n.pe],n.pd)}}
 // Bevölkerung entsteht rund um die Polizisten und verschwindet weit weg (die Stadt ist groß)
@@ -163,8 +174,8 @@ function spawnPoint(minD,maxD,carOnly){const cops=copList();if(!cops.length)retu
     const ne=nearestEdge(x,y,carOnly?(e=>e.car):(e=>e.cls!==6),20);if(!ne)continue;if(nearestCop(x,y)<minD*.8)continue;return ne.e}return null}
 function spawnAmb(){const e=spawnPoint(24,70,false);if(!e)return null;const role=rollRole();
   const dir=Math.random()<.5?1:-1;const n0={side:Math.random()<.5?1:-1};const wps=edgeWps(e,dir,pedOff(e,n0.side));const k=Math.floor(Math.random()*wps.length);let x=wps[k][0],y=wps[k][1];
-  if(role==='loit'||role==='dealer'){const a=Math.random()*6.28;for(let q=0;q<10;q++){const xx=x+Math.cos(a+q)*(2+q*.4),yy=y+Math.sin(a+q)*(2+q*.4);const t=tget(xx|0,yy|0);if((t===T.GRASS||t===T.HOF||t===T.WALK)&&!BLD[ti(xx|0,yy|0)]){x=xx;y=yy;break}}}
-  if(!walkable(x|0,y|0)||circleHits(x,y,.3))return null;
+  if(role==='loit'||role==='dealer'){const a=Math.random()*6.28;for(let q=0;q<10;q++){const xx=x+Math.cos(a+q)*(2+q*.4),yy=y+Math.sin(a+q)*(2+q*.4);if(inMap(xx,yy)&&!buildingAt(xx,yy)&&!circleHits(xx,yy,.25)){x=xx;y=yy;break}}}
+  if(!walkable(x,y)||circleHits(x,y,.22))return null;
   const n=mkNpc('a'+(AMBC++),'amb',x,y,{r:role});n.side=n0.side;if(role!=='loit'&&role!=='dealer'){pedEnter(n,e,dir);n.pi=Math.min(wps.length-1,k+1)}
   if(role==='jog')n.cl=[0,1,2,7][(Math.random()*4)|0];if(role==='dealer')n.cl=4;return n}
 // Nebeneinsätze: Störer, Taschendiebe, Dealer aus der Menge
@@ -178,8 +189,8 @@ function incTick(dt){INC_T-=dt;for(const[id,inc]of INCS){const n=NPCS.get(id);if
 let POP_T=0;
 function popTick(dt){POP_T-=dt;if(POP_T>0)return;POP_T=1;if(!copList().length)return;let amb=0,cars=0;
   for(const n of[...NPCS.values()]){if(n.id[0]!=='a')continue;const d=nearestCop(n.x,n.y);
-    if(n.st==='dead'||n.st==='cuffed'){n.goneT=(n.goneT||0)+1;if(n.goneT>30&&d>25){removeNpc(n.id);continue}}
-    if(n.k==='amb'&&d>95&&!INCS.has(n.id)){removeNpc(n.id);continue}if(n.k==='amb')amb++}
+    if((n.st==='dead'||n.st==='cuffed')&&!n.injCall){n.goneT=(n.goneT||0)+1;if(n.goneT>30&&d>25){removeNpc(n.id);continue}}
+    if(n.k==='amb'&&d>95&&!INCS.has(n.id)&&!n.injCall){removeNpc(n.id);continue}if(n.k==='amb')amb++}
   for(const c of[...CARS.values()]){if(c.k!=='civ')continue;if(nearestCop(c.x,c.y)>120){removeCar(c.id);continue}cars++}
   for(let k=0;k<8&&amb<AMB_N;k++)if(spawnAmb())amb++;
   for(let k=0;k<4&&cars<TRAF_N;k++)if(spawnCar('t'+(TRC++),'civ',32,95))cars++}
@@ -188,7 +199,10 @@ function popTick(dt){POP_T-=dt;if(POP_T>0)return;POP_T=1;if(!copList().length)re
 function laneOff(e){return e.ow?0:Math.max(.55,e.hw*.5)}
 function carEnter(c,e,dir){c.e=e.i;c.dir=dir;c.wps=edgeWps(e,dir,laneOff(e));c.pi=1;c.nx=null}
 function carOptions(c){const e=RE[c.e];const node=edgeEnd(e,c.dir);return RADJ[node].map(i=>RE[i]).filter(x=>x.car&&x.i!==e.i).map(x=>({e:x,dir:x.a===node?1:-1})).filter(o=>!(o.e.ow===1&&o.dir!==1)&&!(o.e.ow===-1&&o.dir!==-1))}
-function carChooseNext(c){const e=RE[c.e];let opts=carOptions(c);if(!opts.length){c.nx={e,dir:-c.dir};return}
+function carChooseNext(c){const e=RE[c.e];if(c.route){if(c.route.length){c.nx=c.route.shift();return}
+    // Route zu Ende: wenn noch weit weg, die Abzweigung nehmen, die näher ans Ziel führt
+    if(c.goal&&dist(c.x,c.y,c.goal.x,c.goal.y)>12&&(c.greedy=(c.greedy||0)+1)<25){let opts=RADJ[edgeEnd(e,c.dir)].map(i=>RE[i]).filter(x=>x.car&&x.i!==e.i).map(x=>({e:x,dir:x.a===edgeEnd(e,c.dir)?1:-1}));if(opts.length){opts.sort((a,b)=>{const A=RN[edgeEnd(a.e,a.dir)],B=RN[edgeEnd(b.e,b.dir)];return dist(A.x,A.y,c.goal.x,c.goal.y)-dist(B.x,B.y,c.goal.x,c.goal.y)});const B0=RN[edgeEnd(opts[0].e,opts[0].dir)];if(dist(B0.x,B0.y,c.goal.x,c.goal.y)<dist(c.x,c.y,c.goal.x,c.goal.y)-1){c.nx=opts[0];return}}}
+    c.routeEnd=true;c.nx={e,dir:-c.dir};return}let opts=carOptions(c);if(!opts.length){c.nx={e,dir:-c.dir};return}
   const h=edgeEndDir(e,c.dir);
   if(c.k==='sus'&&c.flee){const cops=copList();let best=-1e9,bo=opts[0];for(const o of opts){const end=RN[edgeEnd(o.e,o.dir)];const sc=Math.min(...cops.map(p=>dist(p.x,p.y,end.x,end.y)),999)+Math.random()*8;if(sc>best){best=sc;bo=o}}c.nx=bo;return}
   let tot=0;const w=opts.map(o=>{const a=Math.abs(angDiff(h,edgeStartDir(o.e,o.dir)));const v=(a<.4?3:a<1.8?1.2:.3)*(o.e.cls<=2?1.4:1);tot+=v;return v});let r=Math.random()*tot;for(let k=0;k<opts.length;k++){r-=w[k];if(r<=0){c.nx=opts[k];return}}c.nx=opts[0]}
@@ -203,29 +217,31 @@ function simTraffic(c,dt){
     let bk=1,bd=1e9;c.wps.forEach((p,k)=>{const d=dist(c.x,c.y,p[0],p[1]);if(d<bd){bd=d;bk=k}});c.pi=Math.min(c.wps.length-1,bk+1)}
   const sus=c.k==='sus',fl=sus&&c.flee;if(c.cv==null)c.cv=.9+Math.random()*.2;const e=RE[c.e];
   if(!c.nx)carChooseNext(c);
-  let wp=c.wps[c.pi];if(dist(c.x,c.y,wp[0],wp[1])<1.1){c.pi++;if(c.pi>=c.wps.length){const nx=c.nx;carEnter(c,nx.e,nx.dir);c.pi=1}wp=c.wps[c.pi]}
+  let wp=c.wps[c.pi];const prv=c.wps[c.pi-1]||[c.x,c.y];const passed=((wp[0]-prv[0])*(wp[0]-c.x)+(wp[1]-prv[1])*(wp[1]-c.y))<0;if(dist(c.x,c.y,wp[0],wp[1])<1.4||passed){c.pi++;if(c.pi>=c.wps.length){const nx=c.nx;carEnter(c,nx.e,nx.dir);c.pi=1}wp=c.wps[c.pi]}
   const E2=RE[c.e];
   // Tempo: Straßenklasse, vorausschauend vor Kurven bremsen
-  const cruise=fl?Math.max(12,CLS_SPEED[E2.cls]*1.8):CLS_SPEED[E2.cls]*c.cv;
+  const cruise=fl?Math.max(12,CLS_SPEED[E2.cls]*1.8):c.sir?Math.max(9,CLS_SPEED[E2.cls]*1.6):CLS_SPEED[E2.cls]*c.cv;
   let dEnd=dist(c.x,c.y,wp[0],wp[1]);for(let k=c.pi+1;k<c.wps.length;k++)dEnd+=dist(c.wps[k-1][0],c.wps[k-1][1],c.wps[k][0],c.wps[k][1]);
-  let vt=cruise;if(c.nx){const a=Math.abs(angDiff(edgeEndDir(E2,c.dir),edgeStartDir(c.nx.e,c.nx.dir)));const nc=fl?Math.max(12,CLS_SPEED[c.nx.e.cls]*1.8):CLS_SPEED[c.nx.e.cls]*c.cv;vt=a<.35?nc:a<1.2?Math.min(nc,(fl?7:4)):Math.min(nc,fl?4.5:2.3)}
-  let tgtV=Math.min(cruise,Math.sqrt(vt*vt+2*(fl?3.5:2.2)*Math.max(0,dEnd-1.5)));
+  let vt=cruise;if(c.nx){const a=Math.abs(angDiff(edgeEndDir(E2,c.dir),edgeStartDir(c.nx.e,c.nx.dir)));const nc=fl?Math.max(12,CLS_SPEED[c.nx.e.cls]*1.8):CLS_SPEED[c.nx.e.cls]*c.cv;vt=a<.35?nc:a<1.2?Math.min(nc,(fl?7:c.sir?5.5:4)):Math.min(nc,fl?4.5:c.sir?3.5:2.3)}
+  let tgtV=Math.min(cruise,Math.sqrt(vt*vt+2*(fl?3.5:2.2)*Math.max(0,dEnd-1.5)),trafficLimit(c,E2,dEnd));
   // Kurvenfahrt innerhalb einer Kante
   if(c.pi+1<c.wps.length){const a=Math.abs(angDiff(Math.atan2(wp[1]-c.y,wp[0]-c.x),Math.atan2(c.wps[c.pi+1][1]-wp[1],c.wps[c.pi+1][0]-wp[0])));if(a>.6)tgtV=Math.min(tgtV,Math.sqrt((fl?4:2.5)**2+2*2.2*Math.max(0,dist(c.x,c.y,wp[0],wp[1])-1)))}
   const fx=Math.cos(c.a),fy=Math.sin(c.a);let off=0;
-  if(!fl){let gap=1e9;const chk=(x,y,r)=>{const dx=x-c.x,dy=y-c.y;const f=dx*fx+dy*fy,s2=-dx*fy+dy*fx;if(f>.8&&f<14&&Math.abs(s2)<.85+r&&f<gap)gap=f};
-    for(const o of CARS.values()){if(o===c||Math.abs(o.x-c.x)>14||Math.abs(o.y-c.y)>14)continue;chk(o.x,o.y,.45);
-      if(o.k==='pol'&&o.sir){const dx=o.x-c.x,dy=o.y-c.y;const f=dx*fx+dy*fy,s2=-dx*fy+dy*fx;if(f<-1&&f>-15&&Math.abs(s2)<2.5)c.yldT=2.5}}
+  if(!fl){let gap=1e9;const narrow=c.sir?-.3:0;const chk=(x,y,r)=>{const dx=x-c.x,dy=y-c.y;const f=dx*fx+dy*fy,s2=-dx*fy+dy*fx;if(f>.8&&f<14&&Math.abs(s2)<.85+r+narrow&&f<gap)gap=f};
+    for(const o of CARS.values()){if(o===c||o.k==='heli'||Math.abs(o.x-c.x)>14||Math.abs(o.y-c.y)>14)continue;chk(o.x,o.y,.45);
+      if(o.sir&&o.k!=='heli'&&!c.sir){const dx=o.x-c.x,dy=o.y-c.y;const f=dx*fx+dy*fy,s2=-dx*fy+dy*fx;if(f<-1&&f>-15&&Math.abs(s2)<2.5)c.yldT=2.5}}
     for(const p of copList())if(!p.car)chk(p.x,p.y,.3);
     for(const n of NPCS.values())if(Math.abs(n.x-c.x)<6&&Math.abs(n.y-c.y)<6&&n.st!=='gone'&&n.st!=='dead')chk(n.x,n.y,.3);
     const free=gap-3;tgtV=Math.min(tgtV,free<=0?0:Math.sqrt(2*3*free));
-    if(gap<3.4){c.waitT=(c.waitT||0)+dt;if(c.waitT>6)tgtV=Math.max(tgtV,1.2)}else c.waitT=0;
+    if(gap<3.4){c.waitT=(c.waitT||0)+dt;if(c.waitT>6)tgtV=Math.max(tgtV,1.2)}else c.waitT=Math.max(0,(c.waitT||0)-dt);
+    if(c.sir&&c.waitT>1.2){tgtV=Math.max(tgtV,4);off=-1.4}
     c.yldT=Math.max(0,(c.yldT||0)-dt);if(c.yldT>0){tgtV=Math.min(tgtV,1.4);off=.7}}
   const bk=tgtV<c.v-1.5?5:3.2;c.v+=clamp(tgtV-c.v,-bk*dt,(fl?2.6:1.4)*dt);if(c.v<0)c.v=0;
   const tx=wp[0]-fy*off,ty=wp[1]+fx*off;const want=Math.atan2(ty-c.y,tx-c.x);
-  const wmax=Math.min(2.4,4.2/Math.max(c.v,.5));c.a+=clamp(angDiff(c.a,want),-wmax*dt,wmax*dt);
+  // Einspurmodell: Wenderadius ≥ 2,6 Einheiten (≈ 5,3 m), Querbeschleunigung ≤ ~4 m/s²
+  const wmax=Math.min(c.v/2.6,(fl?3.5:2)/Math.max(c.v,.5));c.a+=clamp(angDiff(c.a,want),-wmax*dt,wmax*dt);
   c.x+=Math.cos(c.a)*c.v*dt;c.y+=Math.sin(c.a)*c.v*dt;
-  for(const o of CARS.values()){if(o===c||Math.abs(o.x-c.x)>3||Math.abs(o.y-c.y)>3)continue;const h=carCarOverlap(c,o);if(h){c.x+=h.nx*h.d*.6;c.y+=h.ny*h.d*.6}}
+  for(const o of CARS.values()){if(o===c||o.k==='heli'||Math.abs(o.x-c.x)>3||Math.abs(o.y-c.y)>3)continue;const h=carCarOverlap(c,o);if(h){c.x+=h.nx*h.d*.6;c.y+=h.ny*h.d*.6}}
   if(sus&&c.flee){for(const n of NPCS.values()){if(n.st==='dead'||n.st==='gone'||Math.abs(n.x-c.x)>3||Math.abs(n.y-c.y)>3)continue;if(pointInCar(n.x,n.y,c,.2)&&c.v>2){n.hp-=c.v*8;if(n.hp<=0){n.hp=0;n.st='dead'}else if(n.k==='amb'){n.st='panic';n.panicT=4}}}
     const cops=copList();const near=cops.some(p=>dist(p.x,p.y,c.x,c.y)<9);if(c.v<1.5&&near){c.stuckT=(c.stuckT||0)+dt;if(c.stuckT>3)bailOut(c)}else c.stuckT=0}
   else if(sus&&!c.flee){if(copList().some(p=>dist(p.x,p.y,c.x,c.y)<26)){c.flee=true;c.nx=null;hostRadio('Leitstelle: Fahrzeug flüchtet! Verfolgung aufnehmen, Martinshorn an.','radio')}}
@@ -247,17 +263,19 @@ function sendWorld(full,target){if(!ROOM)return;WS_TICK++;const amb=WS_TICK%3===
   const com={};if(WS_RM.length)com.rm=WS_RM.splice(0);
   if(full||WS_TICK%10===0){const pc=[];for(const c of CARS.values())if(c.k==='pol'&&!carOccupants(c.id)[0])pc.push([c.id,Math.round(c.x*100),Math.round(c.y*100),Math.round(c.a*100),c.sir?1:0]);com.pc=pc}
   if(DOOR_CHG.size){com.dd=doorRows(DOOR_CHG);DOOR_CHG.clear()}
+  com.ht=Date.now();if(FIRES.size||WS_TICK%10===0)com.fi=[...FIRES.values()].map(f=>[f.id,Math.round(f.x*10),Math.round(f.y*10),Math.round(f.hp)]);
+  if(full||WS_TICK%10===0||WS_FORCE){com.ca=CALLS.filter(c=>c.st!=='erledigt'||Date.now()-c.tEnd<120000).map(c=>({id:c.id,typ:c.typ,p:c.p,x:Math.round(c.x),y:Math.round(c.y),title:c.title,addr:c.addr,st:c.st,units:c.units,players:c.players,t0:c.t0}));com.un=[...UNITS.values()].map(u=>({id:u.id,kind:u.kind,name:u.name,st:u.st}))}
   if(M){M.sc=HS;const mk=JSON.stringify(M);if(full||mk!==WS_MKEY||WS_TICK%20===0){com.m=M;WS_MKEY=mk}}
   if(full||WS_TICK%10===0){com.inc=[...INCS].map(([id,v])=>[id,v.r,Math.round(v.x*10),Math.round(v.y*10)])}
   const ids=target?[target]:ROOM.peerIds();
   for(const pid of ids){const pos=peerPos(pid);let K=KNOWN.get(pid);if(!K||full){K=new Map();KNOWN.set(pid,K)}let KC=KNOWNC.get(pid);if(!KC||full){KC=new Map();KNOWNC.set(pid,KC)}
     const d=Object.assign({},com);if(full){d.f=1;d.dd=doorRows(DOOR_ND);d.dfull=1}const rows=[];
-    for(const n of NPCS.values()){const imp=n.id[0]==='m'||n.k==='sus';const near=Math.abs(n.x-pos.x)<NEAR_R&&Math.abs(n.y-pos.y)<NEAR_R*.8;if(!imp&&!near)continue;
+    for(const n of NPCS.values()){const imp=n.id[0]==='m'||n.k==='sus'||n.id[0]==='u';const near=Math.abs(n.x-pos.x)<NEAR_R&&Math.abs(n.y-pos.y)<NEAR_R*.8;if(!imp&&!near)continue;
       const known=K.has(n.id);if(known&&!imp&&!amb&&!full)continue;
       const r=npcFull(n);const key=r.slice(1,8).join(',');if(known&&K.get(n.id)===key)continue;K.set(n.id,key);rows.push(known?r.slice(0,8):r)}
     if(rows.length)d.n=rows;
-    if(full||amb){const t=[];for(const c of CARS.values()){if(c.k==='pol')continue;if(c.k!=='sus'&&(Math.abs(c.x-pos.x)>42||Math.abs(c.y-pos.y)>34))continue;
-      const key=[Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),c.sir?1:0,Math.round(c.hp||100)].join(',');if(!full&&KC.get(c.id)===key&&!c.v)continue;KC.set(c.id,key);t.push([c.id,c.k==='sus'?1:0,Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),c.col,c.sir?1:0,Math.round(c.hp||100)])}if(t.length)d.t=t}
+    if(full||amb||UNITS.size){const t=[];for(const c of CARS.values()){if(c.k==='pol')continue;if(c.k==='civ'&&!amb&&!full)continue;if(c.k==='civ'&&(Math.abs(c.x-pos.x)>42||Math.abs(c.y-pos.y)>34))continue;
+      const key=[Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),c.sir?1:0,Math.round(c.hp||100)].join(',');if(!full&&KC.get(c.id)===key&&!c.v)continue;KC.set(c.id,key);t.push([c.id,KCAR.indexOf(c.k),Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),c.col,c.sir?1:0,Math.round(c.hp||100)])}if(t.length)d.t=t}
     if(Object.keys(d).length>(full?1:0))ROOM.ws(d,pid)}
   for(const[pid]of KNOWN)if(!ROOM.peerIds().includes(pid)){KNOWN.delete(pid);KNOWNC.delete(pid)}}
 const WS_RM=[];
@@ -265,18 +283,20 @@ function removeNpc(id){NPCS.delete(id);for(const K of KNOWN.values())K.delete(id
 function removeCar(id){CARS.delete(id);for(const K of KNOWNC.values())K.delete(id);WS_RM.push(id)}
 let INCV=[];
 function onWorld(d){
+  if(typeof d.ht==='number'){const off=d.ht-Date.now();HOST_DT=Math.abs(HOST_DT-off)>3000?off:HOST_DT*.9+off*.1}
   if(Array.isArray(d.n)){const seen=new Set();for(const r of d.n){if(!Array.isArray(r)||typeof r[0]!=='string')continue;seen.add(r[0]);let n=NPCS.get(r[0]);const x=r[2]/10,y=r[3]/10;
     if(!n){n=mkNpc(r[0],NK[r[1]]||'amb',x,y);n.a=r[4]/10}
     const st=NS[r[5]]||'idle';if(st!==n.st&&st==='dead')addBlood(n.x,n.y,1.6);
     n.k=NK[r[1]]||n.k;n.tx=x;n.ty=y;n.ta=r[4]/10;n.st=st;n.hp=r[6];n.wp=NW[r[7]]||'none';n.upT=now();if(r.length>=11){n.sk=r[8]|0;n.cl=r[9]|0;n.r=ROLES[r[10]]||'pas'}}
     if(d.f)for(const id of[...NPCS.keys()])if(!seen.has(id))NPCS.delete(id)}
   if(Array.isArray(d.rm))for(const id of d.rm){NPCS.delete(id);if(CARS.has(id)&&CARS.get(id).k!=='pol')CARS.delete(id)}
-  if(Array.isArray(d.t)){for(const r of d.t){let c=CARS.get(r[0]);if(!c){c=mkCar(r[0],r[1]?'sus':'civ',r[2]/10,r[3]/10,r[4]/100,r[6])}c.tx=r[2]/10;c.ty=r[3]/10;c.ta=r[4]/100;c.v=r[5]/10;c.col=r[6];c.sir=r[7]===1;if(r[8]!=null)c.hp=r[8];c.lastT=now()}
+  if(Array.isArray(d.t)){for(const r of d.t){let c=CARS.get(r[0]);if(!c){c=mkCar(r[0],KCAR[r[1]]||'civ',r[2]/10,r[3]/10,r[4]/100,r[6])}c.tx=r[2]/10;c.ty=r[3]/10;c.ta=r[4]/100;c.v=r[5]/10;c.col=r[6];c.sir=r[7]===1;if(r[8]!=null)c.hp=r[8];if(c.k==='sus'&&c.hp<=0)c.bailed=true;c.lastT=now()}
     if(d.f)for(const c of[...CARS.values()])if(c.k!=='pol'&&!d.t.some(r=>r[0]===c.id))CARS.delete(c.id)}
+  if(Array.isArray(d.fi))FIREV=d.fi.map(r=>({id:r[0],x:r[1]/10,y:r[2]/10,hp:r[3]}));if(Array.isArray(d.ca))CALLV=d.ca;if(Array.isArray(d.un))UNITV=d.un;
   if(Array.isArray(d.inc))INCV=d.inc.map(r=>({id:r[0],r:r[1],x:r[2]/10,y:r[3]/10}));
   if(Array.isArray(d.pc))for(const r of d.pc){const c=CARS.get(r[0]);if(!c||(P.car&&P.car.id===c.id&&amDriver()))continue;if(c.drvBy&&now()-c.lastT<1500)continue;c.tx=r[1]/100;c.ty=r[2]/100;c.ta=r[3]/100;c.v=0;c.sir=r[4]===1}
   if(Array.isArray(d.dd)){if(d.dfull)for(const D of DOORS){if(D.open||D.broken){D.open=false;D.broken=false}}
-    for(let k=0;k+1<d.dd.length;k+=2){const D=DOORS[d.dd[k]];if(!D||now()-(DOORLOCAL.get(D.i)||0)<700)continue;const ch=d.dd[k+1];D.broken=ch===2;D.open=ch!==0}}
+    for(let k=0;k+1<d.dd.length;k+=2){const D=DOORS[d.dd[k]];if(!D||now()-(DOORLOCAL.get(D.i)||0)<700)continue;const ch=d.dd[k+1];D.broken=ch===2;D.open=ch!==0}pathDoorOpen()}
   if(d.m&&typeof d.m==='object'){const old=M;M=d.m;if(M.sc)for(const k in M.sc)HS[k]=M.sc[k];onMChange(old)}
 }
 function incList(){if(isHost())return[...INCS].map(([id,v])=>({id,r:v.r,x:v.x,y:v.y}));return INCV.map(v=>{const n=NPCS.get(v.id);return n&&now()-(n.upT||0)<3000?{id:v.id,r:v.r,x:n.x,y:n.y}:v})}
@@ -293,8 +313,8 @@ function hostTick(dt){
   ensureAmbient();
   FRAME++;
   for(const n of NPCS.values()){if(n.k==='amb'){const far=nearestCop(n.x,n.y);if(far>45){n.lod=(n.lod||0)+dt;if(n.lod<.3)continue;simNpc(n,n.lod);n.lod=0;continue}}simNpc(n,dt)}
-  for(const c of CARS.values())if(c.k!=='pol')simTraffic(c,dt);
-  incTick(dt);popTick(dt);
+  for(const c of[...CARS.values()]){if(UNITS.has(c.id))simUnitCar(c,dt);else if(c.k==='civ'||c.k==='sus')simTraffic(c,dt)}
+  incTick(dt);popTick(dt);dispTick(dt);fireTick(dt);
   missionTick(dt);
   WS_T+=dt;if(WS_T>=.1||WS_FORCE){WS_T=0;WS_FORCE=false;sendWorld(false)}
 }

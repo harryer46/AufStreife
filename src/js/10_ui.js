@@ -7,7 +7,7 @@ const UI={dirty:true,cur:null,score:false,
   toggleScore(on){this.score=on;$('#score').hidden=!on;if(on)$('#score').innerHTML=reportHtml(false)},
   chatOpen(){$('#chatbar').hidden=false;$('#chatin').focus()},
   renderPanel(force){const el=$('#panel');if(!this.cur)return;const k=this.cur;
-    if(k==='shift')el.innerHTML=shiftHtml();else if(k==='armory')el.innerHTML=armoryHtml();else if(k==='settings')el.innerHTML=settingsHtml();else if(k==='debrief')el.innerHTML=reportHtml(true)+debriefBtns();
+    if(k==='shift')el.innerHTML=shiftHtml();else if(k==='armory')el.innerHTML=armoryHtml();else if(k==='settings')el.innerHTML=settingsHtml();else if(k==='debrief')el.innerHTML=reportHtml(true)+debriefBtns();else if(k==='talk')el.innerHTML=talkHtml();else if(k==='leit')el.innerHTML=leitHtml();
     el.insertAdjacentHTML('afterbegin','<button class="x" id="px">✕</button>');$('#px').onclick=()=>this.closeAll();bindPanel(k)},
 };
 function seg(id,opts,val,dis){return`<div class="seg" id="${id}">${opts.map(([v,l])=>`<button class="btn ${String(v)===String(val)?'on':'ghost'}" data-v="${v}" ${dis?'disabled':''}>${l}</button>`).join('')}</div>`}
@@ -51,7 +51,8 @@ function bindPanel(k){
     document.querySelectorAll('#sytts button').forEach(b=>b.onclick=()=>{SET.yellTts=b.dataset.v==='1';save();UI.renderPanel()});
     document.querySelectorAll('#stouch button').forEach(b=>b.onclick=()=>{SET.touch=b.dataset.v==='a'?null:b.dataset.v==='1';save();applyTouch();UI.renderPanel()});
     $('#slog').onclick=downloadLog;bindNetSettings()}
-  if(k==='debrief'){const b=$('#bnew');if(b)b.onclick=()=>hostCmd({k:'lobby'})}}
+  if(k==='debrief'){const b=$('#bnew');if(b)b.onclick=()=>hostCmd({k:'lobby'})}
+  if(k==='talk')bindTalk();if(k==='leit')bindLeit()}
 function confirmBtn(id){const b=$(id);if(b.dataset.c){return true}b.dataset.c=1;b.textContent='WIRKLICH ABBRECHEN?';return false}
 function armoryHtml(){const L=ME.load;return`<h2>🔫 WAFFENKAMMER</h2><div class="small">Wähle deine Ausrüstung. Die P30-Pistole hast du immer dabei.</div>
   <div class="cfg"><span>Primärwaffe</span>${seg('ap',[['mp5','MP5'],['shot','Mehrzweckgewehr'],['none','keine']],L.prim)}</div>
@@ -68,8 +69,8 @@ function settingsHtml(){return`<h2>⚙ EINSTELLUNGEN</h2>
   <div class="sec">STEUERUNG</div><div class="small keys">
   <b>WASD</b> laufen / fahren · <b>Maus</b> zielen · <b>Linksklick</b> schießen · <b>Shift</b> sprinten (Ausdauer, kein Schießen) · <b>C</b> schleichen an/aus (genauer)<br>
   <b>E</b> Aktion (Tür, einsteigen, festnehmen, versorgen – teils halten) · <b>F</b> „Polizei! Hände hoch!“ rufen<br>
-  <b>Q</b> Tür eintreten · <b>G</b> Blendgranate · <b>R</b> nachladen · <b>1–3</b> Waffe · <b>H</b> Martinshorn · <b>Leertaste</b> Handbremse<br>
-  <b>T</b> Funk-Chat · <b>M</b> Karte · <b>Tab</b> Punkte · <b>Esc</b> schließen</div>
+  <b>Q</b> Tür eintreten · <b>G</b> Blendgranate · <b>R</b> nachladen · <b>H</b> Martinshorn · <b>Leertaste</b> Handbremse · <b>Mausrad / + −</b> Zoom<br><b>1</b> Sprechen · <b>2</b> Fäuste · <b>3</b> Schlagstock · <b>4</b> Handschellen · <b>5</b> Taser · <b>6</b> Pistole · <b>7</b> Langwaffe<br>
+  <b>L</b> Leitstelle · <b>T</b> Funk-Chat · <b>M</b> Karte · <b>Tab</b> Punkte · <b>Esc</b> schließen</div>
   <div class="small" style="margin-top:6px;line-height:1.15">Regeln wie bei Ready or Not: Erst rufen, dann handeln. Schüsse auf Personen, die sich ergeben oder unbewaffnet sind, gelten als unverhältnismäßig und kosten Punkte. Wer sich ergibt: Handschellen anlegen (E halten).</div>
   ${netSettingsHtml()}
   <div class="seg" style="margin-top:10px"><button class="btn ghost" id="slog">PROTOKOLL HERUNTERLADEN</button></div>
@@ -100,14 +101,14 @@ function renderRadio(){const el=$('#rlog');const L=RADIO.slice(-7);const t=now()
   el.innerHTML=L.map(r=>{const age=(t-r.t)/1000;const op=age>25?.35:1;const ic=r.k==='radio'?'📻':r.k==='good'?'✅':r.k==='bad'?'⚠':r.k==='chat'?'💬':'ℹ';return`<div class="r ${r.k}" style="opacity:${op}">${ic} ${esc(r.m)}</div>`}).join('')}
 
 /* ---- HUD (4×/s) ---- */
-let hudT=0;
+let hudT=0,hudT2=0;
 function updateHud(dt){
   if(P.prompt||P.act){const p=P.act?P.act.tgt:P.prompt;const prog=P.act?P.act.t/P.act.need:0;$('#prompt').hidden=false;$('#prompt').innerHTML=`<b>[E]</b> ${esc(p.label)}${P.act?`<div class="pbar"><div style="width:${Math.round(prog*100)}%"></div></div>`:''}`}else $('#prompt').hidden=true;
   hudT-=dt;if(hudT>0&&!UI.dirty)return;hudT=.25;
   const W=WEAP[P.w],a=P.ammo[P.w]||[0,0];const c=myCar();
   let h='';if(P.st==='down')h=`<div class="down">VERWUNDET – Kollegen können dich versorgen.<br>Rückkehr zur Wache in ${Math.max(0,Math.ceil(45-P.downT))} s</div>`;
   else if(c)h=`<div class="wname">${amDriver()?'🚓 Fahrer':'🚓 Beifahrer'}</div><div class="small">${Math.round(Math.abs(c.v)*7.2)} km/h ${amDriver()?`· Martinshorn ${c.sir?'AN':'aus'} [H]`:''}</div>`;
-  else h=`<div class="wname">${esc(W.n)}${P.relT>0?' <span class="small">lädt…</span>':''}</div><div class="ammo">${a[0]}<span class="small"> / ${a[1]}</span></div><div class="slots">${P.slots.map((w,i)=>`<span class="${w===P.w?'on':''}">${i+1} ${esc(WEAP[w].n.split(' ')[0])}</span>`).join('')}<span>G ✸×${P.flash}</span></div>`;
+  else h=`<div class="wname">${esc(W.n)}${P.relT>0?' <span class="small">lädt…</span>':''}</div>${W.mag?`<div class="ammo">${a[0]}<span class="small"> / ${a[1]}</span></div>`:`<div class="small">${W.tool==='talk'?'Klick/E auf Person: Gespräch':W.tool==='cuffs'?'Klick halten auf Person, die sich ergeben hat':'Klick: Schlag (nicht tödlich)'}</div>`}<div class="slots">${P.slots.map((w,i)=>w?`<span class="${w===P.w?'on':''}">${i+1} ${esc(WEAP[w].n.split(' ')[0])}</span>`:'').join('')}<span>G ✸×${P.flash}</span></div>`;
   h+=`<div class="bars"><div class="bar hp"><div style="width:${P.hp}%"></div></div><div class="bar ar"><div style="width:${P.arm}%"></div></div>${c?'':`<div class="bar st"><div style="width:${Math.round(P.stam*100)}%"></div></div>`}</div>${P.sneak&&!c?'<div class="small">🤫 schleichen</div>':''}`;
   $('#hud').innerHTML=h;
   // Einsatz
@@ -115,10 +116,13 @@ function updateHud(dt){
   else if(M.st==='debrief')o=`<b>EINSATZBERICHT</b>`;
   else if(M.mis){const op=objPos();const cnt=misCounts();o=`<b>${M.st==='return'?'ZURÜCK ZUR WACHE':`EINSATZ ${M.n}/${M.cfg.n}`}</b><div class="mt">${esc(M.mis.title)}</div><div class="small">${esc(M.mis.addr||'')}${op?' · '+Math.round(dist(P.x,P.y,op.x,op.y)*2)+' m':''}</div>`;
     if(M.st!=='return'){const parts=[];if(cnt.sus)parts.push(`Täter ${cnt.susDone}/${cnt.sus}`);if(cnt.hos)parts.push(`Geiseln ${cnt.hosDone}/${cnt.hos}`);if(cnt.civ)parts.push(`Zivilisten ${cnt.civDone}/${cnt.civ}`);if(M.mis.car&&!cnt.sus)parts.push('Fahrzeug stoppen');o+=`<div class="small">${parts.join(' · ')}</div>`;if(M.st==='clear')o+=`<div class="ok">✓ Lage bereinigt</div>`}}
+  const mc=myCall();if(mc&&(!M||!M.mis||M.st==='lobby')){o=`<b class="pr${mc.p}">AUFTRAG P${mc.p}</b><div class="mt">${esc(mc.title)}</div><div class="small">${esc(mc.addr)} · ${Math.round(dist(P.x,P.y,mc.x,mc.y)*2)} m</div>`+o}
+  {const open=callsList().filter(c=>c.st!=='erledigt'&&c.typ!=='einsatz').length;if(open)o+=`<div class="small">📟 Leitstelle: ${open} offene Einsätze [L]</div>`}
   const ni=incList().length;if(ni)o+=`<div class="small" style="color:#ffcb3d">Nebeneinsätze: ${ni} (gelb auf der Karte)</div>`;
   $('#obj').innerHTML=o;
   const np=[...PEERS.values()].filter(validPeer).length;$('#hshift').textContent=`👮 ${np+1}`+(isHost()?' · ★':'');
   if(UI.radioDirty||UI.dirty){renderRadio();UI.radioDirty=false}
-  if(UI.dirty&&UI.cur&&UI.cur!=='armory'&&UI.cur!=='settings'){if(!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#panel')))UI.renderPanel()}
+  if(UI.cur==='talk')talkTick();if(UI.cur==='leit'&&(hudT2=(hudT2||0)+1)%8===0)UI.renderPanel();
+  if(UI.dirty&&UI.cur&&UI.cur!=='armory'&&UI.cur!=='settings'&&UI.cur!=='talk'){if(!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#panel')))UI.renderPanel()}
   if(UI.score)$('#score').innerHTML=reportHtml(false);
   UI.dirty=false}

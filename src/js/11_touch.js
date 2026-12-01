@@ -15,5 +15,5 @@ function applyTouch(){const on=touchWanted();INPUT.touch=on;$('#touch').hidden=!
   const btn=(id,down,up)=>{const b=$(id);b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();b.classList.add('on');down&&down()},{passive:false});
     b.addEventListener('touchend',e=>{e.preventDefault();b.classList.remove('on');up&&up()});b.addEventListener('touchcancel',()=>{b.classList.remove('on');up&&up()})};
   btn('#tbE',()=>INPUT.act=true,()=>INPUT.act=false);btn('#tbF',()=>{if(myCar())toggleSiren();else yell()});btn('#tbR',reload);btn('#tbQ',kickDoor);btn('#tbG',throwFlash);
-  btn('#tbW',()=>{const i=P.slots.indexOf(P.w);switchW(P.slots[(i+1)%P.slots.length])});
+  btn('#tbW',()=>{const L=P.slots.filter(Boolean);const i=L.indexOf(P.w);switchW(L[(i+1)%L.length])});
 })();

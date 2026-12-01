@@ -36,7 +36,7 @@ function nextMission(){cleanupMission();const enabled=MTYPE_KEYS.filter(k=>M.cfg
     for(let k=0;k<(D.hos||0)+(diff===2&&D.hos?1:0);k++){const p=freeFloor(b,rnd,first);mkNpc(`m${n}_h${k}`,'hos',p.x,p.y,{b:b.id})}
     for(let k=0;k<(D.civ||0);k++){const p=freeFloor(b,rnd);mkNpc(`m${n}_c${k}`,'civ',p.x,p.y,{b:b.id})}
     // Schaulustige vor dem Gebäude
-    const ng=3+Math.floor(rnd()*4)+(type==='bank'?3:0);for(let k=0;k<ng;k++){for(let q=0;q<20;q++){const a=rnd()*6.28,r=4+rnd()*4;const x=b.entry.x+Math.cos(a)*r,y=b.entry.y+Math.sin(a)*r;if(!walkable(x|0,y|0)||insideBuilding(x,y)||circleHits(x,y,.3))continue;const g=mkNpc(`m${n}_g${k}`,'amb',x,y,{r:'gaff',st:'walk'});g.home={x,y};g.look={x:b.entry.x,y:b.entry.y};break}}
+    const ng=3+Math.floor(rnd()*4)+(type==='bank'?3:0);for(let k=0;k<ng;k++){for(let q=0;q<20;q++){const a=rnd()*6.28,r=4+rnd()*4;const x=b.entry.x+Math.cos(a)*r,y=b.entry.y+Math.sin(a)*r;if(!inMap(x,y)||buildingAt(x,y)||circleHits(x,y,.25))continue;const g=mkNpc(`m${n}_g${k}`,'amb',x,y,{r:'gaff',st:'walk'});g.home={x,y};g.look={x:b.entry.x,y:b.entry.y};break}}
     const nm=b.name&&b.name!==KIND_NAME[b.kind]?b.name+', ':'';mis={id:uid(),type,title:D.t,addr:nm+addrOf(b),b:b.id,x:b.entry.x,y:b.entry.y,det:D.det}}
   setM({st:'brief',n,mis});
   hostRadio(`Leitstelle an alle Streifen: ${mis.title}, ${mis.addr}. ${D.det}. Kommen.`,'radio');
@@ -64,7 +64,7 @@ function onMChange(old){UI.dirty=true;if(!M)return;
   if(old&&old.st==='lobby'&&M.st==='brief'){equip();addRadio('Schicht beginnt – Ausrüstung aufgefüllt.','sys')}
   if(M.st==='debrief'&&(!old||old.st!=='debrief'))UI.open('debrief');
   if(M.st==='lobby'&&old&&old.st==='debrief')UI.closeAll()}
-function objPos(){if(!M||!M.mis)return null;if(M.mis.car){const c=CARS.get(M.mis.car);if(c&&!c.bailed&&c.k==='sus')return{x:c.x,y:c.y}}return{x:M.mis.x,y:M.mis.y}}
+function objPos(){if(!M||!M.mis){const c=myCall();return c?{x:c.x,y:c.y}:null}if(M.mis.car){const c=CARS.get(M.mis.car);if(c&&!c.bailed&&c.k==='sus')return{x:c.x,y:c.y}}return{x:M.mis.x,y:M.mis.y}}
 function misCounts(){const r={sus:0,susDone:0,hos:0,hosDone:0,civ:0,civDone:0};for(const n of NPCS.values()){if(!isMis(n))continue;
   if(n.k==='sus'){r.sus++;if(['cuffed','dead'].includes(n.st))r.susDone++}else if(n.k==='hos'){r.hos++;if(['free','dead'].includes(n.st))r.hosDone++}else if(n.k==='civ'){r.civ++;if(['secured','dead'].includes(n.st))r.civDone++}}return r}
 function scoreOf(s){s=s||{};return(s.arr||0)*100+(s.neut||0)*25+(s.res||0)*50-(s.unauth||0)*150-(s.civ||0)*200-(s.down||0)*40}
