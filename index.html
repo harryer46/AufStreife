@@ -151,7 +151,7 @@ const TURN_CONFIG = {
 
 /* ===================== VERSION ===================== */
 // bei jeder Veröffentlichung erhöhen. Nur Spieler mit gleicher Version sehen sich.
-const VERSION='0.2.0';
+const VERSION='0.2.1';
 // Zugangspasswort (fest). Hier liegt nur der Hash. Das Passwort ist zugleich der Schlüssel für den P2P-Raum.
 const PW_KEY='polsim_pw',PW_H=3515154591,MAX_ROOM=8;
 function pwHash(s){let h=2166136261;s='knast:'+s;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -626,7 +626,7 @@ function drive(c,dt){
       if(!carHitsWorld(nx,c.y,c.a)){c.x=nx;c.vx=nvx;c.vy=-nvy*.2}else if(!carHitsWorld(c.x,ny,c.a)){c.y=ny;c.vy=nvy;c.vx=-nvx*.2}else{c.vx=-nvx*.2;c.vy=-nvy*.2}
       if(spd>2.5){SND.crash(c.x,c.y,spd*1.4);CAM.shake=Math.min(.6,spd*.05)}break}
     c.x=nx;c.y=ny;c.a=na;c.vx=nvx;c.vy=nvy}
-  c.v=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);
+  c.v=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);c.tx=c.x;c.ty=c.y;c.ta=c.a;c.lastT=now();
   // andere Fahrzeuge
   for(const o of CARS.values()){if(o===c)continue;const d=dist(c.x,c.y,o.x,o.y);if(d>3)continue;
     const hit=carCarOverlap(c,o);if(hit){c.x+=hit.nx*hit.d;c.y+=hit.ny*hit.d;c.vx*=.6;c.vy*=.6;const rel=Math.abs(c.v-(o.v||0)*Math.cos(o.a-c.a));if(rel>3)SND.crash(c.x,c.y,rel);

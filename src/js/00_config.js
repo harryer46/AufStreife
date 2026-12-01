@@ -20,7 +20,7 @@ const TURN_CONFIG = {
 
 /* ===================== VERSION ===================== */
 // bei jeder Veröffentlichung erhöhen. Nur Spieler mit gleicher Version sehen sich.
-const VERSION='0.2.0';
+const VERSION='0.2.1';
 // Zugangspasswort (fest). Hier liegt nur der Hash. Das Passwort ist zugleich der Schlüssel für den P2P-Raum.
 const PW_KEY='polsim_pw',PW_H=3515154591,MAX_ROOM=8;
 function pwHash(s){let h=2166136261;s='knast:'+s;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}

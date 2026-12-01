@@ -151,7 +151,7 @@ function drive(c,dt){
       if(!carHitsWorld(nx,c.y,c.a)){c.x=nx;c.vx=nvx;c.vy=-nvy*.2}else if(!carHitsWorld(c.x,ny,c.a)){c.y=ny;c.vy=nvy;c.vx=-nvx*.2}else{c.vx=-nvx*.2;c.vy=-nvy*.2}
       if(spd>2.5){SND.crash(c.x,c.y,spd*1.4);CAM.shake=Math.min(.6,spd*.05)}break}
     c.x=nx;c.y=ny;c.a=na;c.vx=nvx;c.vy=nvy}
-  c.v=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);
+  c.v=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);c.tx=c.x;c.ty=c.y;c.ta=c.a;c.lastT=now();
   // andere Fahrzeuge
   for(const o of CARS.values()){if(o===c)continue;const d=dist(c.x,c.y,o.x,o.y);if(d>3)continue;
     const hit=carCarOverlap(c,o);if(hit){c.x+=hit.nx*hit.d;c.y+=hit.ny*hit.d;c.vx*=.6;c.vy*=.6;const rel=Math.abs(c.v-(o.v||0)*Math.cos(o.a-c.a));if(rel>3)SND.crash(c.x,c.y,rel);
