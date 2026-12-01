@@ -65,8 +65,6 @@ function armoryHtml(){const L=ME.load;return`<h2>🔫 WAFFENKAMMER</h2><div clas
 function settingsHtml(){return`<h2>⚙ EINSTELLUNGEN</h2>
   <div class="cfg"><span>Lautstärke</span><input id="svol" type="range" min="0" max="1" step=".05" value="${SET.vol}"></div>
   <div class="cfg"><span>Grafik</span>${seg('sq',[['auto','Auto'],['2','Hoch'],['1','Mittel'],['0','Niedrig']],SET.q==null?'auto':String(SET.q))}<span class="small">aktuell: ${['Niedrig','Mittel','Hoch'][QL]}</span></div>
-  <div class="cfg"><span>Funk vorlesen</span>${seg('stts',[['1','An'],['0','Aus']],SET.tts?'1':'0')}</div>
-  <div class="cfg"><span>Rufe sprechen</span>${seg('sytts',[['1','An'],['0','Aus']],SET.yellTts?'1':'0')}</div>
   <div class="cfg"><span>Touch-Steuerung</span>${seg('stouch',[['a','Automatisch'],['1','An'],['0','Aus']],SET.touch==null?'a':SET.touch?'1':'0')}</div>
   <div class="sec">STEUERUNG</div><div class="small keys">
   <b>WASD</b> laufen / fahren · <b>Maus</b> zielen · <b>Linksklick</b> schießen · <b>Shift</b> sprinten (Ausdauer, kein Schießen) · <b>C</b> schleichen an/aus (genauer)<br>

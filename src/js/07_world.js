@@ -1,5 +1,5 @@
 /* ===================== WELT: Ereignisse, Host-Simulation, Abgleich ===================== */
-const NK=['sus','civ','hos','amb','cop','med','ff','sek'],NS=['idle','alert','fight','flee','surr','stun','down','dead','cuffed','cower','secured','hostage','free','walk','panic','gone','treat','spray'],NW=['none','pistol','rifle','knife'];
+const NK=['sus','civ','hos','amb','cop','med','ff','sek'],NS=['idle','alert','fight','flee','surr','stun','down','dead','cuffed','cower','secured','hostage','free','walk','panic','gone','treat','spray','dodge'],NW=['none','pistol','rifle','knife'];
 const ROLES=['pas','jog','loit','drunk','thief','dealer','gaff'];
 const ROLE_LABEL={drunk:'Störer',thief:'Taschendieb',dealer:'Dealer'};
 const SKINS=['#f1c9a5','#d9a47a','#a86b45','#6b4429','#f5d7bd'],CLOTH=['#5b6b8c','#7a3b3b','#3b6b4a','#6b5b3b','#444','#8c7a5b','#2d4a6b','#6b3b6b','#999','#b5653a'];
@@ -21,7 +21,7 @@ function onEvent(from,d,local){
       else if(L[2]==='n'){const n=NPCS.get(L[3]);if(n&&d.w!=='taser'){addBlood(n.x,n.y);SND.hit(n.x,n.y)}if(n&&isHost())npcDamage(n,+L[4]||0,d.w,d.by)}
       else if(L[2]==='c'){addFx({k:'spark',x:ex,y:ey,dur:150});if(isHost())carDamage(L[3],(+L[4]||0)*.4)}
       else if(!L[2])addFx({k:'spark',x:ex,y:ey,dur:120})}
-    if(isHost()){hearNoise(x,y,d.w==='taser'?4:18);if(d.w!=='taser'&&!String(d.by||'').startsWith('n:u'))dispShot(x,y)}return}
+    if(isHost()){hearNoise(x,y,d.w==='taser'?4:20,d.w!=='taser');if(d.w!=='taser'&&!String(d.by||'').startsWith('n:u'))dispShot(x,y)}return}
   if(t==='mh'){if(d.p===MYID)hurtMe(+d.d||10);SND.punch(d.x/100,d.y/100);return}
   if(t==='yl'){const x=d.x/100,y=d.y/100;const src=from===MYID?P:PEERS.get(from);if(src)src.bubble={t:String(d.m||'Polizei!').slice(0,40),until:now()+1800};if(isHost())npcYell(x,y,from);return}
   if(t==='gr'){const g={k:'gren',x:d.x/100,y:d.y/100,x2:d.x2/100,y2:d.y2/100,dur:900};addFx(g);setTimeout(()=>flashBang(g.x2,g.y2,from),900);return}
@@ -41,6 +41,7 @@ function onEvent(from,d,local){
   if(t==='req'){if(isHost())hostReq(d);return}
   if(t==='crash'){if(isHost())dispCrash(d.x/100,d.y/100,+d.v||5,false);return}
   if(t==='say'){onSay(d);return}
+  if(t==='tkl'){const src=from===MYID?P:PEERS.get(from);if(src&&from!==MYID){src.tklT=now();if(d.n)SND.punch(d.x/100,d.y/100)}if(d.n)addFx({k:'dust',x:d.x/100,y:d.y/100,dur:400});if(isHost()&&d.n)hostTackle(d);return}
   if(t==='ml'){if(d.by!==MYID)SND.punch(d.x/100,d.y/100);if(d.by!==MYID)addFx({k:'swing',x:d.x/100,y:d.y/100,a:(d.a||0)/100,r:.8,dur:150});if(isHost()&&d.n)hostMelee(d);return}
 }
 function radioIn(m,k){addRadio(m,k||'radio');SND.radio();speak(String(m).replace(/^Leitstelle:\s*/,''),1.12,.95)}
@@ -82,10 +83,26 @@ function hostRunOver(d){const n=NPCS.get(d.n);if(!n||n.st==='dead'||n.st==='gone
   if(n.k==='sus'){n.hp-=v*3;if(n.hp<=0){n.hp=1}n.st='stun';n.stunT=3;WS_FORCE=true;return}
   n.hp-=v*10;dispCrash(n.x,n.y,v,true);if(!n.injCall){n.injCall=1;dispInjured(n)}if(!n.flagged){n.flagged=1;stat(d.by).civ++;hostRadio('Leitstelle: Fußgänger angefahren! Rettungsdienst ist alarmiert.','bad')}if(n.hp<=0){n.hp=0;n.st='dead'}else n.st=n.hp<45?'down':n.k==='amb'?'panic':'cower';WS_FORCE=true}
 function carDamage(id,dmg){const c=CARS.get(id);if(!c||c.k!=='sus'||c.bailed)return;c.hp-=dmg;if(c.hp<=0)bailOut(c)}
-function hearNoise(x,y,r){for(const n of NPCS.values()){const d=dist(n.x,n.y,x,y);if(d>r)continue;
+function hearNoise(x,y,r,shot){for(const n of NPCS.values()){const d=dist(n.x,n.y,x,y);if(d>r)continue;
   if(n.k==='sus'&&n.st==='idle'){n.st='alert';n.react=.5+Math.random()*.7}
   else if(n.k==='civ'&&n.st==='idle')n.st=Math.random()<.4?'panic':'cower';
-  else if(n.k==='amb'&&n.st==='walk'&&d<r*.8){n.st='panic';n.panicT=5+Math.random()*4;n.px=x;n.py=y}}}
+  else if(n.k==='amb')ambScare(n,x,y,d,r,shot!==false)}}
+// Passant erschrickt: wegrennen oder Deckung suchen und abwarten
+function ambScare(n,x,y,d,r,shot){if(['dead','down','stun','gone'].includes(n.st)||n.ord)return;n.thr={x,y};
+  if(n.st==='panic'||n.st==='cower'){n.panicT=Math.max(n.panicT||0,shot?7:4);return}
+  if(d>r*.85&&Math.random()<.5)return;
+  n.rt=.2+Math.random()*.45;// Schrecksekunde
+  const cov=shot&&d<r*.9&&Math.random()<(n.r==='jog'?.3:.6)?findCover(n,x,y):null;
+  if(cov){n.st='cower';n.cov=cov;n.panicT=7+Math.random()*7}else{n.st='panic';n.cov=null;n.px=x;n.py=y;n.panicT=6+Math.random()*5;n.fat=0}
+  n.pe=null;if(Math.random()<.45)npcSay(n,R_(shot?['Hilfe!','Die schießen!','Runter!','Weg hier!','Oh Gott!','Polizei!']:['Was war das?!','Hilfe!','Weg hier!']))}
+// Deckung: nahe Stelle, die vom Schützen aus nicht einsehbar ist
+function findCover(n,x,y){let best=null,bs=1e9;const a0=Math.atan2(n.y-y,n.x-x);
+  for(let i=0;i<14;i++){const a=a0+(Math.random()-.5)*3.2,rr=1.2+Math.random()*5.5;const cx=n.x+Math.cos(a)*rr,cy=n.y+Math.sin(a)*rr;
+    if(!walkable(cx,cy)||insideBuilding(cx,cy)!==insideBuilding(n.x,n.y))continue;if(los(x,y,cx,cy))continue;if(!clearLine(n.x,n.y,cx,cy))continue;
+    const sc=rr-dist(cx,cy,x,y)*.15;if(sc<bs){bs=sc;best={x:cx,y:cy}}}
+  // hinter geparkten/haltenden Autos
+  if(!best)for(const c of CARS.values()){if(c.k==='heli'||Math.abs(c.x-n.x)>7||Math.abs(c.y-n.y)>7||Math.abs(c.v||0)>.5)continue;const a=Math.atan2(c.y-y,c.x-x);const cx=c.x+Math.cos(a)*1.3,cy=c.y+Math.sin(a)*1.3;if(walkable(cx,cy)){best={x:cx,y:cy};break}}
+  return best}
 function npcYell(x,y,from){const cops=copList();
   for(const n of NPCS.values()){if(n.st==='dead'||n.st==='gone')continue;const d=dist(n.x,n.y,x,y);if(d>12)continue;const see=los(n.x,n.y,x,y);if(!see&&d>5)continue;
     if(n.k==='sus'){if(!['idle','alert','fight','flee','stun'].includes(n.st))continue;
@@ -153,8 +170,18 @@ function pedEnter(n,e,dir){n.pe=e.i;n.pd=dir;if(!n.side)n.side=Math.random()<.5?
 function pedNext(n){const e=RE[n.pe];const node=edgeEnd(e,n.pd);const c=RADJ[node].map(i=>RE[i]).filter(x=>x.i!==e.i&&x.cls!==6);
   const x=c.length?pick(c):e;pedEnter(n,x,x===e?-n.pd:(x.a===node?1:-1));if(x===e)n.side=-n.side}
 function simAmb(n,dt){if(n.st==='dead'||n.st==='down')return;
-  if(n.st==='panic'){n.panicT-=dt;const a=Math.atan2(n.y-(n.py||n.y),n.x-(n.px||n.x))+Math.sin(now()/400+n.sk)*.4;const tx=n.x+Math.cos(a)*2,ty=n.y+Math.sin(a)*2;n.a=a;moveNpc(n,tx,ty,n.r==='jog'?2.7:2.2,dt);if(n.panicT<=0){n.st='walk';n.pe=null}return}
-  if(n.st==='cower'){n.panicT=(n.panicT||3)-dt;if(n.panicT<=0)n.st='walk';return}
+  if(n.rt>0){n.rt-=dt;if(n.thr)turnTo(n,Math.atan2(n.thr.y-n.y,n.thr.x-n.x),8,dt);return}
+  if(n.st==='dodge'){const D=n.dodge;if(!D){n.st='walk';return}D.t-=dt;n.a=Math.atan2(D.y-n.y,D.x-n.x);const ox=n.x,oy=n.y;const done=moveNpc(n,D.x,D.y,3.3,dt);
+    if(done||D.t<=0||Math.hypot(n.x-ox,n.y-oy)<dt*.2){n.dodge=null;n.st='walk';n.cs=1;if(D.car&&Math.random()<.55)npcSay(n,R_(['Ey! Pass doch auf!','Spinnst du?!','Idiot!','Hey!','Wahnsinn…','Geht’s noch?!']))}return}
+  if(n.st==='panic'){n.panicT-=dt;n.fat=(n.fat||0)+dt;const T=n.thr||{x:n.px||n.x,y:n.py||n.y};
+    if(n.fa==null||n.faT<=0){n.fa=Math.atan2(n.y-T.y,n.x-T.x)+(Math.random()-.5)*.8;n.faT=1+Math.random()*1.5}n.faT-=dt;
+    const tx=n.x+Math.cos(n.fa)*2,ty=n.y+Math.sin(n.fa)*2;n.a=n.fa;const ox=n.x,oy=n.y;
+    const sp=(n.r==='jog'?3.2:n.r==='drunk'?1.6:2.9)*clamp(1.15-n.fat*.05,.55,1);moveNpc(n,tx,ty,sp,dt);
+    if(Math.hypot(n.x-ox,n.y-oy)<sp*dt*.25){n.fa+=(Math.random()<.5?1:-1)*(1+Math.random());n.faT=.8}
+    if(n.panicT<=0&&dist(n.x,n.y,T.x,T.y)>16){n.st='walk';n.pe=null;n.thr=null;n.fa=null}else if(n.panicT<-12){n.st='walk';n.pe=null;n.thr=null}return}
+  if(n.st==='cower'){if(n.cov){const C=n.cov;n.a=Math.atan2(C.y-n.y,C.x-n.x);const ox=n.x,oy=n.y;if(moveNpc(n,C.x,C.y,3,dt)||(Math.hypot(n.x-ox,n.y-oy)<dt*.2&&n.cs>.5)){n.cov=null;n.covd=1}return}
+    n.panicT=(n.panicT||3)-dt;if(n.thr){n.lkT=(n.lkT||0)-dt;if(n.lkT<=0){n.lkT=1.5+Math.random()*2.5;n.la=Math.atan2(n.thr.y-n.y,n.thr.x-n.x)+(Math.random()<.5?0:Math.PI)}n.a+=angDiff(n.a,n.la||n.a)*Math.min(1,dt*3)}
+    if(n.panicT<=0){n.st='walk';n.pe=null;n.thr=null;n.covd=0;if(Math.random()<.25)npcSay(n,R_(['Ist es vorbei?','Puh…','Ich muss hier weg.']))}return}
   if(n.r==='gaff'||n.r==='loit'||n.r==='dealer'){const h=n.home||(n.home={x:n.x,y:n.y});if(dist(n.x,n.y,h.x,h.y)>.6){n.a=Math.atan2(h.y-n.y,h.x-n.x);moveNpc(n,h.x,h.y,.65,dt);return}
     if(n.r==='gaff'&&n.look){n.a+=angDiff(n.a,Math.atan2(n.look.y-n.y,n.look.x-n.x))*Math.min(1,dt*2)}else{n.lt=(n.lt||0)-dt;if(n.lt<=0){n.lt=2+Math.random()*5;n.la=Math.random()*6.28}n.a+=angDiff(n.a,n.la||0)*Math.min(1,dt*2)}return}
   if(n.pe==null){const ne=nearestEdge(n.x,n.y,null,16);if(!ne){n.r='loit';return}const e=ne.e;pedEnter(n,e,Math.random()<.5?1:-1);
@@ -309,6 +336,7 @@ function smoothRemote(dt){const k=Math.min(1,dt*10);
     if(dist(p.dx,p.dy,p.x,p.y)>4){p.dx=p.x;p.dy=p.y}else{p.dx+=(p.x-p.dx)*Math.min(1,dt*12);p.dy+=(p.y-p.dy)*Math.min(1,dt*12)}p.da+=angDiff(p.da,p.a)*Math.min(1,dt*15)}
 }
 function hostTick(dt){
+  dodgeTick(dt);chatterTick(dt);
   if(!M)M=newShift();
   ensureAmbient();
   FRAME++;
@@ -319,3 +347,34 @@ function hostTick(dt){
   WS_T+=dt;if(WS_T>=.1||WS_FORCE){WS_T=0;WS_FORCE=false;sendWorld(false)}
 }
 function ensureAmbient(){}
+
+/* ---- Passanten weichen Autos aus (Host, 10 Hz) ---- */
+let DODGE_T=0;
+function dodgeTick(dt){DODGE_T-=dt;if(DODGE_T>0)return;const it=.1;DODGE_T=it;
+  for(const c of CARS.values()){if(c.k==='heli'||c.bailed)continue;
+    // Geschwindigkeit aus der Bewegung (auch für Autos anderer Spieler)
+    const vx=c._ox==null?0:(c.x-c._ox)/it,vy=c._oy==null?0:(c.y-c._oy)/it;c._ox=c.x;c._oy=c.y;const v=Math.hypot(vx,vy);if(v<2.2)continue;
+    const fx=vx/v,fy=vy/v,look=v*1.5+1.6;
+    for(const n of NPCS.values()){if(n.k!=='amb')continue;if(Math.abs(n.x-c.x)>look+2||Math.abs(n.y-c.y)>look+2)continue;
+      if(!['walk','idle','panic','cower'].includes(n.st)||n.ord||n.rt>0)continue;if(n.cov)continue;
+      const rx=n.x-c.x,ry=n.y-c.y;const al=rx*fx+ry*fy;if(al<.5||al>look)continue;const lat=-rx*fy+ry*fx;if(Math.abs(lat)>1.5)continue;
+      let side=Math.abs(lat)<.15?(Math.random()<.5?1:-1):Math.sign(lat);const px=-fy*side,py=fx*side;
+      let tx=n.x+px*(2.1-Math.abs(lat))+fx*.3,ty=n.y+py*(2.1-Math.abs(lat))+fy*.3;
+      if(!walkable(tx,ty)){side=-side;tx=n.x-fy*side*(2.1+Math.abs(lat));ty=n.y+fx*side*(2.1+Math.abs(lat));if(!walkable(tx,ty))continue}
+      n.st='dodge';n.dodge={x:tx,y:ty,t:1.1,car:1};n.rt=al/v<.6?.08:.15+Math.random()*.2;n.thr={x:c.x,y:c.y};WS_FORCE=true}}}
+/* ---- Sprechblasen ---- */
+let SAY_Q=0;
+function npcSay(n,m,force){const t=now();if(!force&&(t<SAY_Q||t<(n.sayU||0)))return;SAY_Q=t+250;n.sayU=t+5000;const msg={t:'say',n:n.id,m};msg.by='npc';if(ROOM)ROOM.ev(msg);onEvent('npc',msg,true)}
+// Gerede: Grüßen, Pöbeln, Betrunkene, Schaulustige
+let CHAT_T=0;
+function chatterTick(dt){CHAT_T-=dt;if(CHAT_T>0)return;CHAT_T=.7+Math.random()*.8;const cops=copList();if(!cops.length)return;
+  for(const n of NPCS.values()){if(n.k!=='amb'&&n.k!=='sus'&&n.k!=='civ')continue;if(Math.random()>.12)continue;
+    let cd=1e9,cp=null;for(const c of cops){const d=dist(c.x,c.y,n.x,n.y);if(d<cd){cd=d;cp=c}}if(cd>11)continue;
+    if(n.k==='amb'&&n.st==='walk'){if(cd<2.6&&!cp.car)npcSay(n,R_(n.r==='drunk'?['N’Abend, Herr Wachtmeister… hicks','Prost!','Isch bin nüschtern!']:n.r==='jog'?['Hallo!','Moin!']:['Guten Tag.','Hallo.','’n Abend.','Moin.','Alles gut?']));
+      else if(n.r==='drunk'&&Math.random()<.4)npcSay(n,R_(['Hicks…','Nur noch ein Bier…','La-la-laaa…','Wo is mein Auto?']));
+      else if((n.r==='thief'||n.r==='dealer')&&cd<6&&Math.random()<.5)npcSay(n,R_(['Scheiße, Bullen…','Ganz ruhig…','Nix gesehen.']))}
+    else if(n.k==='amb'&&(n.r==='gaff'||n.r==='loit')&&cd<8)npcSay(n,R_(n.r==='gaff'?['Was ist denn da los?','Hab alles gefilmt!','Krass…','Ist jemand verletzt?']:['Was guckst du?','Bullen…','Wir chillen nur.','Gibt’s ein Problem?']));
+    else if(n.k==='sus'&&(n.st==='alert'||n.st==='fight')&&cd<12)npcSay(n,R_(['Bleib weg!','Verpisst euch!','Ich mach’s, ich schwör!','Komm doch!']));
+    else if(n.k==='sus'&&n.st==='surr'&&Math.random()<.3)npcSay(n,R_(['Nicht schießen!','Ich hab nix gemacht!','Okay, okay!']));
+    else if(n.k==='sus'&&n.st==='cuffed'&&Math.random()<.25)npcSay(n,R_(['Ich will meinen Anwalt!','Das ist Polizeigewalt!','Die sind zu eng!']));
+    else if(n.k==='civ'&&n.st==='cower'&&Math.random()<.3)npcSay(n,R_(['Bitte helfen Sie mir!','Hier drüben!','Nicht schießen!']))}}

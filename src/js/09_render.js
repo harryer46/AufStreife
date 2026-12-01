@@ -5,7 +5,7 @@ let VW=0,VH=0,DPR=1;
 // Grafikqualität: 0 niedrig · 1 mittel · 2 hoch (Auto passt sich an die Bildrate an)
 const QS={dpr:[1,1.5,2],bmax:[24,40,60],px:[10e6,20e6,34e6],rays:[110,170,240],det:[0,1,1]};
 let QL=(navigator.hardwareConcurrency||4)<=4||matchMedia('(pointer:coarse)').matches?1:2;
-function setQuality(l,why){l=clamp(l,0,2);if(l===QL)return;QL=l;CHUNKS.clear();CHPX=0;resize();if(why)toast('Grafik: '+['Niedrig','Mittel','Hoch'][QL]+' '+why,2500)}
+function setQuality(l,why){l=clamp(l,0,2);if(l===QL)return;QL=l;ZB_CUR=0;resize();if(why)toast('Grafik: '+['Niedrig','Mittel','Hoch'][QL]+' '+why,2500)}
 function resize(){DPR=Math.min(QS.dpr[QL],devicePixelRatio||1);VW=innerWidth;VH=innerHeight;cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';fogC.width=Math.ceil(VW/2);fogC.height=Math.ceil(VH/2)}
 addEventListener('resize',resize);resize();
 // Karte in Quadraten (Chunks) als Vektorgrafik in Bildschirmauflösung zeichnen und zwischenspeichern
@@ -71,14 +71,20 @@ function renderChunk(cx,cy,s){const cvs=document.createElement('canvas');cvs.wid
   c.strokeStyle='#1b1e26';c.lineWidth=.17;c.beginPath();for(const i of W0){c.moveTo(SX1[i],SY1[i]);c.lineTo(SX2[i],SY2[i])}c.stroke();
   c.lineCap='butt';c.strokeStyle='#8fd3ff';c.lineWidth=.12;c.beginPath();for(const i of W1){c.moveTo(SX1[i],SY1[i]);c.lineTo(SX2[i],SY2[i])}c.stroke();
   return cvs}
-function zBucket(z){const zz=Math.min(z*DPR,QS.bmax[QL]);for(const b of[8,12,16,24,32,40,48,60])if(b>=zz*.9)return b;return 60}
-let CHPX=0;
+// Maßstabsstufe mit Hysterese (kein Hin- und Herspringen beim Gas geben/Bremsen)
+const ZBS=[8,12,16,24,32,40,48,60];let ZB_CUR=0;
+function zBucket(z){const zz=Math.min(z*DPR,QS.bmax[QL]);let want=60;for(const b of ZBS)if(b>=zz*.9){want=b;break}
+  if(ZB_CUR&&ZB_CUR<=QS.bmax[QL]+1&&ZB_CUR>=zz*.85&&ZB_CUR<=zz*1.7)return ZB_CUR;ZB_CUR=want;return want}
+let CHPX=0,CH_FRAME=0;
+// Cache je (Stück, Stufe); Einträge, die in diesem Bild benutzt wurden, werden nie verworfen
 function getChunk(cx,cy,s){const k=cx+','+cy;let e=CHUNKS.get(k);if(!e){e={};CHUNKS.set(k,e)}e.t=++CHUNK_T;
   if(!e[s]&&CH_BUDGET>0){CH_BUDGET--;e[s]=renderChunk(cx,cy,s);CHPX+=e[s].width*e[s].height;
-    // andere Auflösungen desselben Stücks verwerfen, dann nach Pixelbudget die ältesten löschen
-    for(const kk in e)if(kk!=='t'&&+kk!==s&&Math.abs(+kk-s)>12){CHPX-=e[kk].width*e[kk].height;delete e[kk]}
-    while(CHPX>QS.px[QL]){let old=null,ot=1e18;for(const[kk,v]of CHUNKS)if(v.t<ot&&kk!==k){ot=v.t;old=kk}if(!old)break;const v=CHUNKS.get(old);for(const kk in v)if(kk!=='t')CHPX-=v[kk].width*v[kk].height;CHUNKS.delete(old)}}
-  if(e[s])return e[s];let best=null;for(const kk in e)if(kk!=='t'&&(!best||Math.abs(+kk-s)<Math.abs(best-s)))best=+kk;return best?e[best]:null}
+    while(CHPX>QS.px[QL]){let old=null,ot=1e18;for(const[kk,v]of CHUNKS)if(v.t<ot&&v.t<CH_FRAME&&kk!==k){ot=v.t;old=kk}
+      if(!old){// nur noch Sichtbares: überzählige Stufen der sichtbaren Stücke abbauen
+        let freed=false;for(const[kk,v]of CHUNKS)for(const q in v)if(q!=='t'&&+q!==s&&(kk!==k||+q!==s)&&Object.keys(v).length>2){CHPX-=v[q].width*v[q].height;delete v[q];freed=true;break}
+        if(!freed)break;continue}
+      const v=CHUNKS.get(old);for(const q in v)if(q!=='t')CHPX-=v[q].width*v[q].height;CHUNKS.delete(old)}}
+  if(e[s])return e[s];let best=null;for(const q in e)if(q!=='t'){const d=(+q>=s?0:1000)+Math.abs(+q-s);if(best==null||d<best.d)best={q:+q,d}}return best?e[best.q]:null}
 let MINI=null;const MS=.5;
 // Karte (vektoriell) in beliebigem Maßstab; Minikarte als Kacheln, große Karte als ganzes Bild
 function paintMap(c,x0,y0,x1,y1,detail){c.fillStyle='#69665f';c.fillRect(x0,y0,x1-x0,y1-y0);const inb=bb=>bb[2]>=x0&&bb[0]<=x1&&bb[3]>=y0&&bb[1]<=y1;
@@ -90,10 +96,14 @@ function paintMap(c,x0,y0,x1,y1,detail){c.fillStyle='#69665f';c.fillRect(x0,y0,x
   for(let i=1;i<BLDS.length;i++){const b=BLDS[i];if(b.x>x1||b.y>y1||b.x+b.w<x0||b.y+b.h<y0)continue;c.fillStyle=b.kind==='solid'?'#3b3631':b.kind==='station'?'#5d86d6':'#b8ab92';c.beginPath();for(const r of b.rings)pathRing(c,r);c.fill('evenodd');if(detail){c.strokeStyle='#2a2622';c.lineWidth=.3;c.stroke()}}
   if(detail){c.fillStyle='#2f5a26';for(let i=0;i<NTREE;i++){if(TRX[i]<x0||TRX[i]>x1||TRY[i]<y0||TRY[i]>y1)continue;c.beginPath();c.arc(TRX[i],TRY[i],.6,0,7);c.fill()}}}
 function buildMini(){MINI=document.createElement('canvas');MINI.width=Math.ceil(MW*MS);MINI.height=Math.ceil(MH*MS);const c=MINI.getContext('2d');c.setTransform(MS,0,0,MS,0,0);paintMap(c,0,0,MW,MH,false)}
-const MCHU=64,MCH=new Map();let MCH_T=0;
+const MCHU=64,MCH=new Map();let MCH_T=0,MCH_PX=0,MCH_FRAME=0;
+function miniFrame(){MCH_FRAME=MCH_T+1}
 function miniChunk(cx,cy,s){const k=cx+','+cy+','+s;let e=MCH.get(k);if(e){e.t=++MCH_T;return e.c}if(MINI_BUDGET<=0)return null;MINI_BUDGET--;
   const cv2=document.createElement('canvas');cv2.width=cv2.height=Math.ceil(MCHU*s);const c=cv2.getContext('2d');c.setTransform(s,0,0,s,-cx*MCHU*s,-cy*MCHU*s);paintMap(c,cx*MCHU,cy*MCHU,(cx+1)*MCHU,(cy+1)*MCHU,true);
-  MCH.set(k,{c:cv2,t:++MCH_T});if(MCH.size>(MAPVW.open?90:30)){let old=null,ot=1e18;for(const[kk,v]of MCH)if(v.t<ot){ot=v.t;old=kk}MCH.delete(old)}return cv2}
+  MCH.set(k,{c:cv2,t:++MCH_T});MCH_PX+=cv2.width*cv2.height;const lim=MAPVW.open?48e6:12e6;
+  while(MCH_PX>lim){let old=null,ot=1e18;for(const[kk,v]of MCH)if(v.t<ot&&v.t<MCH_FRAME){ot=v.t;old=kk}if(!old)break;const v=MCH.get(old);MCH_PX-=v.c.width*v.c.height;MCH.delete(old)}return cv2}
+// Ersatz für fehlende Kachel: nächstgröbere/feinere vorhandene Stufe, sonst Übersichtsbild
+function miniAny(cx,cy,s){for(const q of[s/2,s*2,s/4,s*4,s/8]){const e=MCH.get(cx+','+cy+','+q);if(e){e.t=++MCH_T;return e.c}}return null}
 let MINI_BUDGET=1;let BIG=null;
 function bigMapImage(W,H){const s=Math.min(W/MW,H/MH)*1.0;const key=W+'x'+H;if(BIG&&BIG.key===key)return BIG;const cv2=document.createElement('canvas');cv2.width=Math.ceil(MW*s);cv2.height=Math.ceil(MH*s);const c=cv2.getContext('2d');c.setTransform(s,0,0,s,0,0);paintMap(c,0,0,MW,MH,s>.8);BIG={key,c:cv2,s};return BIG}
 function screenToWorld(sx,sy){return{x:CAM.x+(sx-VW/2)/CAM.z,y:CAM.y+(sy-VH/2)/CAM.z}}
@@ -112,7 +122,7 @@ function draw(){
   const x0=CAM.x-VW/2/z,y0=CAM.y-VH/2/z;
   ctx.save();ctx.translate(sh,sh2);
   ctx.setTransform(DPR,0,0,DPR,sh*DPR,sh2*DPR);
-  {const zb=zBucket(z);CH_BUDGET=2;ctx.imageSmoothingEnabled=true;
+  {const zb=zBucket(z);CH_BUDGET=2;CH_FRAME=CHUNK_T+1;ctx.imageSmoothingEnabled=true;
   for(let cy=Math.floor(y0/CHU);cy<=Math.floor((y0+VH/z)/CHU);cy++)for(let cx=Math.floor(x0/CHU);cx<=Math.floor((x0+VW/z)/CHU);cx++){if(cx<0||cy<0||cx*CHU>=MW||cy*CHU>=MH)continue;
     const X=Math.floor((cx*CHU-x0)*z),Y=Math.floor((cy*CHU-y0)*z),S=Math.ceil(CHU*z)+1;const im=getChunk(cx,cy,zb);
     if(im)ctx.drawImage(im,X,Y,S,S);else if(MINI)ctx.drawImage(MINI,cx*CHU*MS,cy*CHU*MS,CHU*MS,CHU*MS,X,Y,S,S)}}
@@ -135,8 +145,8 @@ function draw(){
   // NPCs (nur in Sicht)
   for(const n of NPCS.values()){if(n.st==='gone'||!inView(n.x,n.y,2))continue;n.vis=canSee(n.x,n.y)||heliSees(n);if(n.vis)n.seenT=now();if(!n.vis)continue;drawNpc(n)}
   // Mitspieler
-  for(const p of PEERS.values()){if(!p.seen||p.car||!validPeer(p))continue;drawPerson(p.dx,p.dy,p.da,{cop:1,ring:p.color,st:p.st==='down'?'dead':'ok',wp:p.w,walk:p.walk})}
-  if(!P.car)drawPerson(P.x,P.y,P.a,{cop:1,ring:ME.color,st:P.st==='down'?'dead':'ok',wp:P.w,me:1});
+  for(const p of PEERS.values()){if(!p.seen||p.car||!validPeer(p))continue;drawPerson(p.dx,p.dy,p.da,{cop:1,ring:p.color,st:p.st==='down'||now()-(p.tklT||0)<1100?'dead':'ok',wp:p.w,walk:p.walk})}
+  if(!P.car)drawPerson(P.x,P.y,P.a,{cop:1,ring:ME.color,st:P.st==='down'||P.tkl?'dead':'ok',wp:P.w,me:1});
   drawHelis();
   // Effekte
   const tn=now();for(let i=FX.length-1;i>=0;i--){const f=FX[i];const k=(tn-f.t0)/f.dur;if(k>=1){FX.splice(i,1);continue}drawFx(f,k)}
@@ -223,18 +233,23 @@ function drawFx(f,k){
   else if(f.k==='muz'){ctx.fillStyle=`rgba(255,220,120,${1-k})`;ctx.beginPath();ctx.arc(f.x,f.y,.18,0,7);ctx.fill()}
   else if(f.k==='spark'){ctx.fillStyle=`rgba(255,240,180,${1-k})`;for(let i=0;i<3;i++){ctx.fillRect(f.x+(Math.random()-.5)*.3,f.y+(Math.random()-.5)*.3,.06,.06)}}
   else if(f.k==='gren'){const x=lerp(f.x,f.x2,k),y=lerp(f.y,f.y2,k)-Math.sin(k*Math.PI)*.8;ctx.fillStyle='#2d3a2d';ctx.beginPath();ctx.arc(x,y,.1+Math.sin(k*Math.PI)*.05,0,7);ctx.fill()}
+  else if(f.k==='dust'){ctx.fillStyle=`rgba(190,180,160,${.45*(1-k)})`;for(let i=0;i<5;i++){const aa=i*1.26+f.x;ctx.beginPath();ctx.arc(f.x+Math.cos(aa)*(.2+k*.6),f.y+Math.sin(aa)*(.2+k*.6),.12+k*.15,0,7);ctx.fill()}}
   else if(f.k==='swing'){ctx.strokeStyle=`rgba(255,255,255,${.6*(1-k)})`;ctx.lineWidth=.05;ctx.beginPath();ctx.arc(f.x,f.y,f.r,f.a-.7+k*.6,f.a+.1+k*.6);ctx.stroke()}
   else if(f.k==='flash'){ctx.fillStyle=`rgba(255,255,240,${(1-k)*.8})`;ctx.beginPath();ctx.arc(f.x,f.y,1+k*5,0,7);ctx.fill()}}
 function drawLabels(op){ctx.textAlign='center';ctx.font='15px VT323, monospace';const z=CAM.z;
   // Gebäudenamen in Sicht
   for(const b of NAMED){if(Math.abs(b.entry.x-CAM.x)*z>VW/2+80||Math.abs(b.entry.y-CAM.y)*z>VH/2+30)continue;const[sx,sy]=W2S(b.entry.x,b.entry.y-(b.kind==='station'?0:.2));if(sx<-80||sy<-20||sx>VW+80||sy>VH+20)continue;ctx.fillStyle='#000a';const t=b.name;const w=ctx.measureText(t).width+8;ctx.fillRect(sx-w/2,sy-z*.9-13,w,15);ctx.fillStyle=b.kind==='station'?'#7fb4ff':'#e9e6dc';ctx.fillText(t,sx,sy-z*.9-2)}
+  const bub=(x,y,t,off)=>{const[sx,sy]=W2S(x,y);ctx.font='15px VT323, monospace';const w=Math.min(ctx.measureText(t).width,220)+12,h=18,bx=sx-w/2,by=sy-z*(off||1)-h-8;
+    ctx.fillStyle='#f4f1e8';ctx.strokeStyle='#14161c';ctx.lineWidth=2;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,w,h,6);else ctx.rect(bx,by,w,h);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(sx-5,by+h-1);ctx.lineTo(sx,by+h+7);ctx.lineTo(sx+4,by+h-1);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(sx-5,by+h);ctx.lineTo(sx,by+h+7);ctx.lineTo(sx+4,by+h);ctx.stroke();
+    ctx.fillStyle='#14161c';ctx.textAlign='center';ctx.fillText(t,sx,by+h-4,220)};
   const lab=(x,y,t,col,off)=>{const[sx,sy]=W2S(x,y);ctx.font='16px VT323, monospace';const w=ctx.measureText(t).width+6;ctx.fillStyle='#000b';ctx.fillRect(sx-w/2,sy-z*(off||.75)-14,w,16);ctx.fillStyle=col;ctx.fillText(t,sx,sy-z*(off||.75)-1)};
-  for(const p of PEERS.values()){if(!p.seen||!validPeer(p))continue;if(p.car)continue;lab(p.dx,p.dy,(p.id===hostId()?'★ ':'')+p.name+(p.st==='down'?' ✚':''),p.color);if(p.bubble&&p.bubble.until>now())lab(p.dx,p.dy,'„'+p.bubble.t+'“','#fff',1.35)}
-  if(P.bubble&&P.bubble.until>now()&&!P.car)lab(P.x,P.y,'„'+P.bubble.t+'“','#fff',1.35);
+  for(const p of PEERS.values()){if(!p.seen||!validPeer(p))continue;if(p.car)continue;lab(p.dx,p.dy,(p.id===hostId()?'★ ':'')+p.name+(p.st==='down'?' ✚':''),p.color);if(p.bubble&&p.bubble.until>now())bub(p.dx,p.dy,p.bubble.t,1.2)}
+  if(P.bubble&&P.bubble.until>now()&&!P.car)bub(P.x,P.y,P.bubble.t,1.2);
   for(const c of CARS.values()){if(c.k!=='pol')continue;const occ=carOccupants(c.id).filter(Boolean);if(!occ.length)continue;const names=occ.map(id=>id===MYID?ME.name:(PEERS.get(id)||{}).name||'?');lab(c.x,c.y,names.join(', '),'#9cc8ff',1.1)}
   for(const n of NPCS.values()){if(!n.vis)continue;let t=null,col='#fff';if(n.st==='surr'){t='ergibt sich';col='#ffe066'}else if(n.st==='cuffed'){t='festgenommen';col='#7fdc8a'}else if(n.st==='hostage'){t='Geisel';col='#ffb36b'}else if(n.st==='free'){t='befreit';col='#7fdc8a'}else if(n.st==='secured'){t='gesichert';col='#7fdc8a'}else if(n.st==='fight'&&n.k==='sus'){t='!';col='#ff5252'}else if(n.st==='cower'&&n.k==='civ'){t='Zivilist';col='#ccc'}else if(n.st==='down'){t='verletzt';col='#ff8080'}
     if(n.k==='sus'&&n.id[0]==='a'&&!['cuffed','dead'].includes(n.st)){t=(ROLE_LABEL[n.r]||'Verdächtig')+(n.st==='surr'?' – ergibt sich':'');col='#ffcb3d'}
-    if(t&&(isMis(n)||n.id[0]==='a'||n.st==='down'))lab(n.x,n.y,t,col,.7);if(n.bubble&&n.bubble.until>now())lab(n.x,n.y,'„'+n.bubble.t+'“','#fff',1.25)}
+    if(t&&(isMis(n)||n.id[0]==='a'||n.st==='down'))lab(n.x,n.y,t,col,.7);if(n.bubble&&n.bubble.until>now())bub(n.x,n.y,n.bubble.t,.9)}
   // Pfeil zum Einsatzort
   if(op){const[sx,sy]=W2S(op.x,op.y);const m=40;if(sx<m||sy<m||sx>VW-m||sy>VH-m){const a=Math.atan2(sy-VH/2,sx-VW/2);const r=Math.min(VW,VH)/2-50;const ax=VW/2+Math.cos(a)*r,ay=VH/2+Math.sin(a)*r;
     ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.fillStyle='#ff5252';ctx.beginPath();ctx.moveTo(16,0);ctx.lineTo(-8,-10);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.restore();
@@ -243,8 +258,8 @@ function drawLabels(op){ctx.textAlign='center';ctx.font='15px VT323, monospace';
 function drawMini(c2,W,H,big){const g=c2.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);let s,ox,oy;
   if(big){s=Math.min(W/MW,H/MH);ox=(W-MW*s)/2;oy=(H-MH*s)/2}else{s=2*DPR;ox=W/2-P.x*s;oy=H/2-P.y*s}
   if(big){const B=bigMapImage(W,H);g.drawImage(B.c,ox,oy,MW*s,MH*s)}
-  else{g.fillStyle='#14161c';g.fillRect(0,0,W,H);MINI_BUDGET=1;const vx0=P.x-W/2/s,vy0=P.y-H/2/s;
-    for(let cy=Math.floor(vy0/MCHU);cy<=Math.floor((vy0+H/s)/MCHU);cy++)for(let cx=Math.floor(vx0/MCHU);cx<=Math.floor((vx0+W/s)/MCHU);cx++){if(cx<0||cy<0||cx*MCHU>MW||cy*MCHU>MH)continue;const im=miniChunk(cx,cy,s);const X=ox+cx*MCHU*s,Y=oy+cy*MCHU*s;
+  else{g.fillStyle='#14161c';g.fillRect(0,0,W,H);MINI_BUDGET=1;miniFrame();const vx0=P.x-W/2/s,vy0=P.y-H/2/s;
+    for(let cy=Math.floor(vy0/MCHU);cy<=Math.floor((vy0+H/s)/MCHU);cy++)for(let cx=Math.floor(vx0/MCHU);cx<=Math.floor((vx0+W/s)/MCHU);cx++){if(cx<0||cy<0||cx*MCHU>MW||cy*MCHU>MH)continue;const im=miniChunk(cx,cy,s)||miniAny(cx,cy,s);const X=ox+cx*MCHU*s,Y=oy+cy*MCHU*s;
       if(im)g.drawImage(im,Math.floor(X),Math.floor(Y));else if(MINI)g.drawImage(MINI,cx*MCHU*MS,cy*MCHU*MS,MCHU*MS,MCHU*MS,X,Y,MCHU*s,MCHU*s)}}
   for(const st of STATIONS){g.fillStyle=st===curStation()?'#3a7bff':'#7fa8ff';g.fillRect(ox+st.entry.x*s-4,oy+st.entry.y*s-4,8,8);if(big){g.fillStyle='#fff';g.font='12px VT323, monospace';g.fillText(st.short,ox+st.entry.x*s+6,oy+st.entry.y*s+4)}}
   if(big){g.fillStyle='#ffffffaa';g.font='12px VT323, monospace';g.fillText('© OpenStreetMap-Mitwirkende',6,H-6)}

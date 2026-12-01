@@ -28,6 +28,8 @@ function updatePlayer(dt){
   if(P.st==='down'){P.downT+=dt;P.act=null;if(P.downT>45)respawn();return}
   const c=myCar();
   if(c){if(amDriver())drive(c,dt);P.x=c.x;P.y=c.y;P.a=c.a;handleAct(dt);return}
+  // Hechtsprung (Tackle): Sprint + Fäuste
+  if(P.tkl){tackleTick(dt);return}
   // Bewegung
   let mx=INPUT.mx,my=INPUT.my;if(!INPUT.touch){mx=(isDown('d','arrowright')?1:0)-(isDown('a','arrowleft')?1:0);my=(isDown('s','arrowdown')?1:0)-(isDown('w','arrowup')?1:0)}
   const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}
@@ -46,6 +48,7 @@ function updatePlayer(dt){
   P.a=aimWorld();
   // Schießen
   const W=WEAP[P.w];const fire=INPUT.touch?INPUT.fire:MOUSE.down;
+  if(fire&&!fireHeld&&!UI.modal()&&P.w==='fist'&&Math.hypot(P.vx,P.vy)>2.3&&P.stam>.12&&(INPUT.touch||isDown('shift'))){startTackle();return}
   if(fire&&!fireHeld&&!UI.modal()&&W.tool==='talk'){const n=talkTarget();if(n)openTalk(n);else toast('Niemand in der Nähe zum Ansprechen',1200)}
   if(fire&&P.cool<=0&&!UI.modal()&&W.melee&&!P.sprint){P.cool=W.rof;meleeHit(P.w)}
   if(fire&&P.cool<=0&&P.relT<=0&&!UI.modal()&&!P.sprint&&W.mag){const a=P.ammo[P.w];
@@ -165,3 +168,18 @@ function drive(c,dt){
 function pointInCar(x,y,c,m){const ca=Math.cos(c.a),sa=Math.sin(c.a);const dx=x-c.x,dy=y-c.y;const lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca;return Math.abs(lx)<CARL+(m||0)&&Math.abs(ly)<CARW+(m||0)}
 function carCarOverlap(c,o){const pc=[[c.x+Math.cos(c.a)*.55,c.y+Math.sin(c.a)*.55],[c.x-Math.cos(c.a)*.55,c.y-Math.sin(c.a)*.55]];const po=[[o.x+Math.cos(o.a)*.55,o.y+Math.sin(o.a)*.55],[o.x-Math.cos(o.a)*.55,o.y-Math.sin(o.a)*.55]];
   let best=null;for(const a of pc)for(const b of po){const d=dist(a[0],a[1],b[0],b[1]);if(d<1.1&&d>0.001){const pen=1.1-d;if(!best||pen>best.d)best={d:pen,nx:(a[0]-b[0])/d,ny:(a[1]-b[1])/d}}}return best}
+
+/* ---- fliegender Tackle ---- */
+function startTackle(){const sp=Math.hypot(P.vx,P.vy);const a=Math.atan2(P.vy,P.vx);P.tkl={a,t:0,v:Math.max(4.6,sp*1.45),hit:false,land:false};P.stam=Math.max(0,P.stam-.3);SND.punch(P.x,P.y);
+  ev({t:'tkl',x:Math.round(P.x*100),y:Math.round(P.y*100),a:Math.round(a*100),n:''})}
+function tackleTick(dt){const T=P.tkl;T.t+=dt;P.a=T.a;
+  // Flugphase 0,35 s, dann Rutschen und Aufstehen
+  if(T.t<.35){const ox=P.x,oy=P.y;P.x+=Math.cos(T.a)*T.v*dt;P.y+=Math.sin(T.a)*T.v*dt;
+    if(!T.hit)for(const n of NPCS.values()){if(n.st==='dead'||n.st==='gone'||Math.abs(n.x-P.x)>1.2||Math.abs(n.y-P.y)>1.2)continue;if(dist(n.x,n.y,P.x,P.y)<.62){T.hit=true;T.v*=.25;CAM.shake=.35;SND.punch(P.x,P.y);
+      ev({t:'tkl',x:Math.round(P.x*100),y:Math.round(P.y*100),a:Math.round(T.a*100),n:n.id});break}}
+    for(const car of CARS.values())if(car.k!=='heli'&&Math.abs(car.x-P.x)<2&&Math.abs(car.y-P.y)<2)pushOutOfCar(P,car,PR);
+    const bx=P.x,by=P.y;collideCircle(P,PR);if(Math.hypot(P.x-bx,P.y-by)>.01){T.v*=.2;if(!T.hit)CAM.shake=.25}
+    P.vx=(P.x-ox)/dt;P.vy=(P.y-oy)/dt}
+  else if(T.t<.35+.75){if(!T.land){T.land=true;addFx({k:'dust',x:P.x,y:P.y,dur:400})}const f=Math.max(0,1-(T.t-.35)*4);P.x+=Math.cos(T.a)*T.v*.35*f*dt;P.y+=Math.sin(T.a)*T.v*.35*f*dt;collideCircle(P,PR);P.vx=P.vy=0}
+  else{P.tkl=null;P.cool=.4}
+  P.x=clamp(P.x,.5,MW-.5);P.y=clamp(P.y,.5,MH-.5)}

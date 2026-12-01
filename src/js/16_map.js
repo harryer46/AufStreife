@@ -35,9 +35,9 @@ function mapZoom(f,sx,sy){const c=$('#bmc');const W=c.clientWidth,H=c.clientHeig
 function mapToWorld(sx,sy){const c=$('#bmc');return{x:MAPVW.cx+(sx-c.clientWidth/2)/MAPVW.s,y:MAPVW.cy+(sy-c.clientHeight/2)/MAPVW.s}}
 function drawBigMap(){const c=$('#bmc');const W=Math.round(c.clientWidth*DPR),H=Math.round(c.clientHeight*DPR);if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');
   const k=MAPVW.s*DPR;const vx0=MAPVW.cx-W/2/k,vy0=MAPVW.cy-H/2/k;g.setTransform(1,0,0,1,0,0);g.fillStyle='#14161c';g.fillRect(0,0,W,H);g.imageSmoothingEnabled=true;
-  let sb=.25;for(const b of[.25,.5,1,2,4,8,16])if(b>=k*.9){sb=b;break}else sb=b;MINI_BUDGET=3;
+  let sb=.25;for(const b of[.25,.5,1,2,4,8,16])if(b>=k*.9){sb=b;break}else sb=b;MINI_BUDGET=4;miniFrame();
   for(let cy=Math.floor(vy0/MCHU);cy<=Math.floor((vy0+H/k)/MCHU);cy++)for(let cx=Math.floor(vx0/MCHU);cx<=Math.floor((vx0+W/k)/MCHU);cx++){if(cx<0||cy<0||cx*MCHU>MW||cy*MCHU>MH)continue;
-    const X=Math.floor((cx*MCHU-vx0)*k),Y=Math.floor((cy*MCHU-vy0)*k),S=Math.ceil(MCHU*k)+1;const im=miniChunk(cx,cy,sb);if(im)g.drawImage(im,X,Y,S,S);else if(MINI)g.drawImage(MINI,cx*MCHU*MS,cy*MCHU*MS,MCHU*MS,MCHU*MS,X,Y,S,S)}
+    const X=Math.floor((cx*MCHU-vx0)*k),Y=Math.floor((cy*MCHU-vy0)*k),S=Math.ceil(MCHU*k)+1;const im=miniChunk(cx,cy,sb)||miniAny(cx,cy,sb);if(im)g.drawImage(im,X,Y,S,S);else if(MINI)g.drawImage(MINI,cx*MCHU*MS,cy*MCHU*MS,MCHU*MS,MCHU*MS,X,Y,S,S)}
   const S2=(x,y)=>[(x-vx0)*k,(y-vy0)*k];g.textAlign='center';g.textBaseline='middle';
   // Straßennamen
   if(MAPVW.s>=2.2&&STLBL){g.font=`${Math.round(12*DPR)}px VT323, monospace`;const occ=new Set();for(const L of STLBL){if(!L.major&&MAPVW.s<3.5)continue;const[x,y]=S2(L.x,L.y);if(x<-50||y<-20||x>W+50||y>H+20)continue;const key=Math.floor(x/(90*DPR))+','+Math.floor(y/(30*DPR));if(occ.has(key))continue;occ.add(key);

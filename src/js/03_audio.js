@@ -32,5 +32,4 @@ function sirenUpdate(id,on,x,y){if(!AC)return;let s=SIRENS.get(id);
   const t=(now()/1000+s.ph)%1.3;s.o.frequency.setTargetAtTime(t<.65?440:585,AC.currentTime,.01);s.g.gain.setTargetAtTime(.07*volAt(x,y,70),AC.currentTime,.05)}
 function sirenSweep(alive){for(const id of[...SIRENS.keys()])if(!alive.has(id))sirenUpdate(id,false)}
 // Sprachausgabe (Funk)
-function speak(txt,rate,pitch){if(!SET.tts||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(txt);u.lang='de-DE';u.rate=rate||1.1;u.pitch=pitch||1;u.volume=clamp(SET.vol*1.4,0,1);
-  const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+function speak(){/* keine Sprachausgabe */}

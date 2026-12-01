@@ -28,7 +28,7 @@ function startGame(){if(!MAP_READY)return;if(SET.q!=null&&SET.q!=='auto')setQual
   MYJT=Date.now();initRoom();addRadio(`Leitstelle: Guten Morgen, ${ME.name}. Dienstplan hängt im Besprechungsraum, Ausrüstung gibt’s in der Waffenkammer.`,'radio');plog('[start]',ME.name,'v'+VERSION)}
 let LT=now(),VIST=0,MINIT=0,FEMA=16,QT=0,QUP=0;
 function autoQuality(ms,dt){FEMA=FEMA*.95+ms*.05;if(SET.q!=null&&SET.q!=='auto')return;QT+=dt;if(QT<3)return;QT=0;
-  if(FEMA>24&&QL>0)setQuality(QL-1,'(automatisch, für flüssigeres Spiel)');else if(FEMA<12&&QL<2&&++QUP>=6){QUP=0;setQuality(QL+1)}else if(FEMA>=12)QUP=0}
+  if(FEMA>30&&QL>0)setQuality(QL-1,'(automatisch, für flüssigeres Spiel)');else if(FEMA<12&&QL<2&&++QUP>=6){QUP=0;setQuality(QL+1)}else if(FEMA>=12)QUP=0}
 // freie Zeit nutzen: Kartenstücke rund um die Ansicht vorbereiten
 function prefetchChunks(t0){if(now()-t0>9||document.hidden)return;const z=CAM.z,zb=zBucket(z);const x0=CAM.x-VW/2/z,y0=CAM.y-VH/2/z;const c=myCar();const lx=c?Math.cos(c.a)*Math.abs(c.v)*1.5:0,ly=c?Math.sin(c.a)*Math.abs(c.v)*1.5:0;
   CH_BUDGET=1;for(let cy=Math.floor((y0+ly)/CHU)-1;cy<=Math.floor((y0+ly+VH/z)/CHU)+1;cy++)for(let cx=Math.floor((x0+lx)/CHU)-1;cx<=Math.floor((x0+lx+VW/z)/CHU)+1;cx++){if(cx<0||cy<0||cx*CHU>=MW||cy*CHU>=MH)continue;const e=CHUNKS.get(cx+','+cy);if(e&&e[zb])continue;getChunk(cx,cy,zb);return}}

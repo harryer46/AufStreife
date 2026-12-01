@@ -82,3 +82,14 @@ function ordTick(n,dt){const o=n.ord;if(!o)return false;if(now()>o.until||['dead
   if(o.k==='follow'){const c=copPos(o.cop);if(!c){delete n.ord;return false}const d=dist(n.x,n.y,c.x,c.y);if(d>1.1){if(d>3)followPath(n,c.x,c.y,1.7,dt);else{n.a=Math.atan2(c.y-n.y,c.x-n.x);moveNpc(n,c.x,c.y,1.4,dt)}}return true}
   if(o.k==='leave'){n.a=Math.atan2(o.y-n.y,o.x-n.x);if(followPath(n,o.x,o.y,.9,dt)||dist(n.x,n.y,o.x,o.y)<1){delete n.ord;n.pe=null}return true}
   return false}
+
+// Tackle (Host): Person geht zu Boden, Verdächtige sind danach einige Sekunden wehrlos (fesseln!)
+function hostTackle(d){const n=NPCS.get(d.n);if(!n||n.st==='dead'||n.st==='gone')return;const c=copPos(d.by);if(!c||dist(c.x,c.y,n.x,n.y)>2.5)return;
+  const innocent=n.k!=='sus';const unauth=n.k==='sus'&&['surr','cuffed'].includes(n.st);
+  if(innocent&&!n.flagged&&!['cop','med','ff','sek'].includes(n.k)){n.flagged=1;stat(d.by).civ++;callAdd('gewalt',n.x,n.y,{title:'Körperverletzung durch Polizei gemeldet'});hostRadio(`Leitstelle: Beschwerde – Unbeteiligte Person umgerissen (${nameOf(d.by)}).`,'bad')}
+  else if(unauth&&!n.flagged){n.flagged=1;stat(d.by).unauth++;hostRadio(`Leitstelle: Unverhältnismäßige Gewalt gemeldet (${nameOf(d.by)}).`,'bad')}
+  if(n.st==='cuffed'||['cop','med','ff','sek'].includes(n.k))return;
+  const a=(d.a||0)/100;const nx=n.x+Math.cos(a)*.7,ny=n.y+Math.sin(a)*.7;if(walkable(nx,ny)){n.x=nx;n.y=ny}
+  n.hp-=6;n.morale=(n.morale==null?.5:n.morale)-.35;n.st='stun';n.stunT=4.5+Math.random()*1.5;n.a=a;
+  if(n.k==='sus'&&n.wp!=='none'&&Math.random()<.6){DECALS.push({k:'gun',x:n.x+.4,y:n.y+.2,a:Math.random()*6});n.dropWp=n.wp;n.wp='none'}
+  npcSay(n,R_(n.k==='sus'?['Uff!','Lass mich los!','Aua, Mann!']:['Aaah!','Was soll das?!','Hilfe!']),true);WS_FORCE=true}
