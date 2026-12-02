@@ -97,6 +97,10 @@ body.touchui #hud{bottom:8px;right:auto;left:50%;transform:translateX(-50%);min-
 body.touchui #hud .ammo{font-size:24px}body.touchui #radio{bottom:auto;top:200px;width:min(360px,50vw)}body.touchui #rlog .r{font-size:15px}
 body.touchui #prompt{bottom:auto;top:46px}
 @media (max-height:500px){#mini{width:120px;height:92px}#obj{font-size:16px}#obj .mt{font-size:18px}}
+
+.sekb{background:#1d2026;color:#e8c03a;border:1px solid #e8c03a;font-size:12px;padding:0 4px;margin:0 6px}
+.eqbar{display:flex;align-items:center;gap:8px;margin:3px 0}.eqbar span{width:70px;font-size:13px;color:#aab}.eqbar .bar{flex:1;height:8px}.eqbar b{width:50px;text-align:right}
+.eqi{margin:2px 0 6px;color:#9cc8ff}
 </style>
 </head>
 <body>
@@ -165,7 +169,7 @@ const TURN_CONFIG = {
 
 /* ===================== VERSION ===================== */
 // bei jeder Veröffentlichung erhöhen. Nur Spieler mit gleicher Version sehen sich.
-const VERSION='0.3.3';
+const VERSION='0.4.0';
 // Zugangspasswort (fest). Hier liegt nur der Hash. Das Passwort ist zugleich der Schlüssel für den P2P-Raum.
 const PW_KEY='polsim_pw',PW_H=3515154591,MAX_ROOM=8;
 function pwHash(s){let h=2166136261;s='knast:'+s;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -284,7 +288,7 @@ async function loadCity(){
 }
 function bbox(pts){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let k=0;k<pts.length;k+=2){x0=Math.min(x0,pts[k]);x1=Math.max(x1,pts[k]);y0=Math.min(y0,pts[k+1]);y1=Math.max(y1,pts[k+1])}return[x0,y0,x1,y1]}
 const inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
-function curStation(){return STATIONS[M&&M.cfg&&M.cfg.rev!=null?clamp(M.cfg.rev|0,0,STATIONS.length-1):0]||STATIONS[0]}
+function curStation(){const n=(typeof REV_N!=='undefined'&&REV_N)||STATIONS.length;return STATIONS[M&&M.cfg&&M.cfg.rev!=null?clamp(M.cfg.rev|0,0,n-1):0]||STATIONS[0]}
 /* ---- Segment-Abfragen ---- */
 let STAMP=1;let SEEN=new Uint32Array(16);
 function segActive(i,mode){const t=STY[i];if(t===3){const d=DOORS[SDR[i]];return!(d.open||d.broken)}if(mode===0)return true;return t===0}  // mode 0 = Bewegung, 1 = Sicht/Schuss
@@ -411,12 +415,23 @@ const WEAP={
   pistol:{n:'P30 Pistole',dmg:34,rof:.22,mag:15,spare:60,spr:.035,rng:26,rel:1.4,auto:false,pel:1},
   mp5:{n:'MP5',dmg:24,rof:.085,mag:30,spare:120,spr:.05,rng:30,rel:2.2,auto:true,pel:1},
   shot:{n:'Mehrzweckgewehr',dmg:15,rof:.75,mag:6,spare:30,spr:.16,rng:14,rel:2.6,auto:false,pel:8},
+  mp7:{n:'MP7',dmg:21,rof:.07,mag:40,spare:160,spr:.045,rng:30,rel:2,auto:true,pel:1},
+  g28:{n:'G28 Präzisionsgewehr',dmg:70,rof:.5,mag:10,spare:50,spr:.006,rng:60,rel:2.8,auto:false,pel:1},
+  glock:{n:'Glock 17',dmg:32,rof:.18,mag:17,spare:68,spr:.038,rng:25,rel:1.3,auto:false,pel:1},
+  g36:{n:'G36 Sturmgewehr',dmg:32,rof:.1,mag:30,spare:150,spr:.028,rng:40,rel:2.4,auto:true,pel:1},
   taser:{n:'Taser',dmg:0,rof:.6,mag:1,spare:5,spr:.02,rng:6.5,rel:1.6,auto:false,pel:1},
   talk:{n:'Sprechen',tool:'talk'},fist:{n:'Fäuste',melee:1,dmg:7,rng:.75,rof:.45,stun:.22},baton:{n:'Schlagstock',melee:1,dmg:14,rng:.95,rof:.6,stun:.45},cuffs:{n:'Handschellen',tool:'cuffs'}
 };
-const VESTS={light:{n:'Leichte Weste',arm:30,spd:1},heavy:{n:'Schwere Schutzweste',arm:70,spd:.86}};
-const PRIMS={mp5:'MP5',shot:'Mehrzweckgewehr',none:'keine'};
-function defaultLoad(){return{prim:'mp5',vest:'light',flash:2,taser:true}}
+const VESTS={none:{n:'Keine',arm:0,spd:1.04},light:{n:'Unterziehschutzweste (SK1)',arm:30,spd:1},ueber:{n:'Überziehschutzweste (SK1+)',arm:45,spd:.97},heavy:{n:'Ballistische Schutzweste (SK4)',arm:70,spd:.88},
+  plate:{n:'Plattenträger SK4',arm:90,spd:.93,sek:1},sek:{n:'SEK-Vollschutz',arm:115,spd:.86,sek:1}};
+const HELMS={none:{n:'Kein Helm',arm:0,spd:1},helm:{n:'Ballistischer Helm',arm:15,spd:.99},sekhelm:{n:'SEK-Helm mit Visier',arm:25,spd:.98,sek:1}};
+const SECS={pistol:'P30',glock:'Glock 17'};
+const PRIM_SEK={g36:1,g28:1};
+const PRIMS={g36:'G36',g28:'G28',mp7:'MP7',mp5:'MP5',shot:'Mehrzweckgewehr',none:'keine'};
+function defaultLoad(){return{prim:'mp5',sec:'pistol',vest:'light',helm:'none',flash:2,taser:true,unit:'streife'}}
+function isSek(){return ME&&ME.load&&ME.load.unit==='sek'}
+function unitOf(id){if(id===MYID)return ME.load.unit||'streife';const p=PEERS.get(id);return p&&p.ld&&p.ld[4]==='sek'?'sek':'streife'}
+function sekPlayers(){return copList().filter(c=>unitOf(c.id)==='sek').length}
 // lokaler Polizist
 const P={x:0,y:0,a:0,vx:0,vy:0,stam:1,sneak:false,hp:100,arm:30,st:'ok',w:'pistol',slots:[],ammo:{},flash:2,car:null,cool:0,relT:0,downT:0,yellT:0,kickT:0,act:null,spdMul:1,flashT:0,hurtT:0,bubble:null};
 const PEERS=new Map(); // andere Spieler
@@ -430,11 +445,12 @@ let LASTRADIO=0;
 function load(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s){ME={name:cleanName(s.name),color:validColor(s.color),load:Object.assign(defaultLoad(),s.load||{})};Object.assign(SET,s.set||{})}}catch(e){}}
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({name:ME&&ME.name,color:ME&&ME.color,load:ME&&ME.load,set:SET}))}catch(e){}}
 // Zahlentasten: 1 Sprechen · 2 Fäuste · 3 Schlagstock · 4 Handschellen · 5 Taser · 6 Pistole · 7 Langwaffe
-function equip(){const L=ME.load;P.slots=['talk','fist','baton','cuffs',L.taser?'taser':null,'pistol',L.prim!=='none'?L.prim:null];
-  P.ammo={};for(const w of P.slots)if(w)P.ammo[w]=WEAP[w].mag?[WEAP[w].mag,WEAP[w].spare]:[1,0];P.w='talk';P.flash=L.flash;const v=VESTS[L.vest]||VESTS.light;P.arm=v.arm;P.spdMul=v.spd;P.hp=100;P.st='ok'}
+function equip(){const L=ME.load;if(!PRIMS[L.prim])L.prim='mp5';if(!VESTS[L.vest])L.vest='light';if(!HELMS[L.helm])L.helm='none';if(!SECS[L.sec])L.sec='pistol';
+  if(L.unit!=='sek'){if(PRIM_SEK[L.prim])L.prim='mp5';if(VESTS[L.vest].sek)L.vest='heavy';if(HELMS[L.helm].sek)L.helm='helm';L.flash=Math.min(L.flash,3)}P.slots=['talk','fist','baton','cuffs',L.taser?'taser':null,L.sec||'pistol',L.prim!=='none'?L.prim:null];
+  P.ammo={};for(const w of P.slots)if(w)P.ammo[w]=WEAP[w].mag?[WEAP[w].mag,WEAP[w].spare]:[1,0];P.w='talk';P.flash=L.flash;const v=VESTS[L.vest]||VESTS.light,hm=HELMS[L.helm]||HELMS.none;P.arm=v.arm+hm.arm;P.armMax=Math.max(1,P.arm);P.spdMul=v.spd*hm.spd;P.hp=100;P.st='ok'}
 // Polizeiwagen (feste IDs), Fahrzeuge allgemein
 function mkCar(id,k,x,y,a,col){const c={id,k,x,y,a,v:0,sir:false,hp:100,col:col||'#ddd',tx:x,ty:y,ta:a,lastT:0,steer:0};CARS.set(id,c);return c}
-function initPoliceCars(){STATIONS.forEach((st,si)=>st.cars.forEach((s,k)=>mkCar('p'+si+'_'+k,'pol',s.x,s.y,s.a)))}
+function initPoliceCars(){STATIONS.forEach((st,si)=>st.cars.forEach((s,k)=>{const c=mkCar('p'+si+'_'+k,'pol',s.x,s.y,s.a);if(st.sek)c.sekv=1}))}
 function carOccupants(id){const o=[];if(P.car&&P.car.id===id)o[P.car.seat]=MYID;for(const p of PEERS.values())if(p.car&&p.car.id===id&&p.st!=='gone')o[p.car.seat]=p.id;return o}
 function myCar(){return P.car?CARS.get(P.car.id):null}
 function amDriver(){return P.car&&P.car.seat===0}
@@ -509,7 +525,7 @@ function validPeer(p){return p&&p.v===VERSION&&typeof p.jt==='number'}
 function hostId(){let best=MYID,bj=MYJT;for(const p of PEERS.values()){if(!validPeer(p))continue;if(p.jt<bj||(p.jt===bj&&p.id<best)){best=p.id;bj=p.jt}}return best}
 function isHost(){return hostId()===MYID}
 let WAS_HOST=null;
-function pushPres(full){if(!ROOM||!ME)return;ROOM.presence({v:VERSION,jt:MYJT,n:ME.name,c:ME.color,ld:[ME.load.prim,ME.load.vest,ME.load.flash,ME.load.taser?1:0],rd:READY?1:0,sc:MYSTATS})}
+function pushPres(full){if(!ROOM||!ME)return;ROOM.presence({v:VERSION,jt:MYJT,n:ME.name,c:ME.color,ld:[ME.load.prim,ME.load.vest,ME.load.flash,ME.load.taser?1:0,ME.load.unit||'streife',ME.load.sec||'pistol',ME.load.helm||'none'],rd:READY?1:0,sc:MYSTATS})}
 let READY=false;
 const MYSTATS={arr:0,neut:0,unauth:0,civ:0,res:0,down:0,hits:0,shots:0};
 function bindRoom(r){
@@ -526,7 +542,7 @@ function bindRoom(r){
 function onPeerMove(p,d){
   if(typeof d.x!=='number'||typeof d.y!=='number')return;p.x=d.x/100;p.y=d.y/100;p.a=(d.a||0)/100;if(!p.seen){p.seen=true;p.dx=p.x;p.dy=p.y;p.da=p.a}
   p.hp=+d.h||0;p.st=d.s===1?'down':'ok';p.w=WEAP[d.w]?d.w:'pistol';p.lastMv=now();p.walk=!!d.wk;
-  p.car=Array.isArray(d.c)&&CARS.has(d.c[0])?{id:d.c[0],seat:clamp(d.c[1]|0,0,3)}:null;
+  p.car=Array.isArray(d.c)&&CARS.has(d.c[0])?{id:d.c[0],seat:clamp(d.c[1]|0,0,7)}:null;
   if(p.car&&p.car.seat===0&&Array.isArray(d.cs)){const c=CARS.get(p.car.id);if(c){c.tx=d.cs[0]/100;c.ty=d.cs[1]/100;c.ta=d.cs[2]/100;c.v=d.cs[3]/10;c.sir=d.cs[4]===1;c.drvBy=p.id;c.lastT=now()}}
 }
 // eigene Bewegung senden (15/s, im Stand seltener)
@@ -569,7 +585,7 @@ addEventListener('blur',()=>{KEYS.clear();MOUSE.down=false});
 function a_blur(){document.activeElement&&document.activeElement.blur()}
 function onKeyPress(k,e){if(!GAME_ON||UI.modal()){if(k==='escape')UI.closeAll();else if(k==='m'&&MAPVW.open)closeMap();return}
   if(k==='f')yell();else if(k==='q')kickDoor();else if(k==='g')throwFlash();else if(k==='r')reload();else if(k==='h')toggleSiren();
-  else if(k>='1'&&k<='7'){const w=P.slots[+k-1];if(w)switchW(w)}else if(k==='t'||k==='enter'){e.preventDefault();UI.chatOpen()}else if(k==='m')UI.toggleMap();else if(k==='l')UI.cur==='leit'?UI.closeAll():UI.open('leit');
+  else if(k>='1'&&k<='7'){const w=P.slots[+k-1];if(w)switchW(w)}else if(k==='t'||k==='enter'){e.preventDefault();UI.chatOpen()}else if(k==='m')UI.toggleMap();else if(k==='j')heliRequest();else if(k==='l')UI.cur==='leit'?UI.closeAll():UI.open('leit');
   else if(k==='c'){P.sneak=!P.sneak;toast(P.sneak?'Schleichen an (leise, genauer)':'Schleichen aus',1200)}
   else if(k==='+'||k==='='){CAM.zm=clamp(CAM.zm*1.15,.45,3)}else if(k==='-'){CAM.zm=clamp(CAM.zm/1.15,.45,3)}
   else if(k==='escape')UI.closeAll();else if(k==='tab')UI.toggleScore(true)}
@@ -617,7 +633,7 @@ function updatePlayer(dt){
   handleAct(dt);
 }
 let fireHeld=false;
-function respawn(){const st=curStation();const s=freeSpot(st.spawn.x,st.spawn.y);P.x=s.x;P.y=s.y;P.car=null;equip();P.downT=0;MYSTATS.down++;pushPres();addRadio('Du bist zurück auf der Wache (neu ausgerüstet).','sys')}
+function respawn(){const st=myStation();const s=freeSpot(st.spawn.x,st.spawn.y);P.x=s.x;P.y=s.y;P.car=null;equip();P.downT=0;MYSTATS.down++;pushPres();addRadio('Du bist zurück auf der Wache (neu ausgerüstet).','sys')}
 function pushOutOfCar(o,car,r){const ca=Math.cos(car.a),sa=Math.sin(car.a);const dx=o.x-car.x,dy=o.y-car.y;const lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca;const hl=1.1+r,hw=.53+r;
   if(Math.abs(lx)<hl&&Math.abs(ly)<hw){const px=hl-Math.abs(lx),py=hw-Math.abs(ly);let nlx=lx,nly=ly;if(px<py)nlx=Math.sign(lx||1)*hl;else nly=Math.sign(ly||1)*hw;o.x=car.x+nlx*ca-nly*sa;o.y=car.y+nlx*sa+nly*ca;return true}return false}
 
@@ -656,12 +672,14 @@ function toggleSiren(){const c=myCar();if(c&&amDriver()){c.sir=!c.sir;SND.ui()}}
 /* ---- Interaktion (E) ---- */
 function interactTarget(){
   if(P.st==='down')return null;
-  const c=myCar();if(c)return{k:'exit',label:amDriver()?'Aussteigen   [H] Martinshorn':'Aussteigen'};
+  const c=myCar();if(c&&c.k==='heli')return heliCanExit()?{k:'exit',label:HELI.st==='hover'?'Abseilen':'Aussteigen'}:{k:'none',label:'Im Flug – Ziel auf der Karte [M] wählen'};
+  if(c)return{k:'exit',label:amDriver()?'Aussteigen   [H] Martinshorn':'Aussteigen'};
   for(const p of PEERS.values())if(p.st==='down'&&!p.car&&dist(P.x,P.y,p.dx,p.dy)<1.3)return{k:'revive',id:p.id,hold:2.5,label:`${p.name} versorgen (halten)`};
   let bn=null,bd=1.1;for(const n of NPCS.values()){if(Math.abs(n.x-P.x)>1.5||Math.abs(n.y-P.y)>1.5)continue;const d=dist(P.x,P.y,n.x,n.y);if(d>=bd)continue;const a=npcAction(n);if(a){bd=d;bn={k:'npc',id:n.id,hold:a.hold,label:a.label}}}if(bn)return bn;
   const d=doorInFront();if(d&&!d.broken)return{k:'door',d,label:d.open?'Tür schließen':d.locked?'Tür verschlossen – [Q] eintreten':'Tür öffnen'};
   for(const o of OBJS)if(dist(P.x,P.y,o.x,o.y)<o.r)return{k:'obj',o,label:o.label};
   {const n=talkTarget(1.4);if(n)return{k:'talk',n,label:'Ansprechen'}}
+  {const h=heliCar();if(h&&(HELI.st==='ground'||HELI.st==='base')&&HELI.alt<.2&&dist(P.x,P.y,h.x,h.y)<3.4){const occ=carOccupants('th');const free=[1,2,3,4,5,6].find(s=>!occ[s]);return free==null?{k:'none',label:'Hubschrauber voll'}:{k:'enter',car:h,seat:free,label:'In den Hubschrauber einsteigen'}}}
   let bc=null,bcd=2.1;for(const car of CARS.values()){if(car.k!=='pol')continue;const dd=dist(P.x,P.y,car.x,car.y);if(dd<bcd){bcd=dd;bc=car}}
   if(bc){const occ=carOccupants(bc.id);const free=[0,1,2,3].find(s=>!occ[s]);if(free==null)return{k:'none',label:'Wagen voll'};return{k:'enter',car:bc,seat:free,label:free===0?'Einsteigen (Fahrer)':'Einsteigen (Beifahrer)'}}
   return null}
@@ -675,6 +693,7 @@ function handleAct(dt){const held=isDown('e')||INPUT.act||(P.w==='cuffs'&&(INPUT
   if(held&&tgt&&tgt.hold){if(!P.act||P.act.key!==tgt.k+tgt.id)P.act={key:tgt.k+tgt.id,t:0,need:tgt.hold,tgt};P.act.t+=dt;if(P.act.t>=P.act.need){doInteract(tgt);P.act=null}}
   else P.act=null;actHeldPrev=held}
 function doInteract(t){
+  if(t.k==='exit'&&inHeli()){heliExit(HELI.st==='hover');return}
   if(t.k==='exit'){const c=myCar();if(Math.abs(c.v)>1.5){toast('Erst anhalten');return}const side=[[0,-1.25],[0,1.25],[-1.9,0],[1.9,0]];const ca=Math.cos(c.a),sa=Math.sin(c.a);
     for(const[lx,ly]of side){const x=c.x+lx*ca-ly*sa,y=c.y+lx*sa+ly*ca;if(!circleHits(x,y,PR)){if(amDriver()){ev({t:'cp',id:c.id,x:Math.round(c.x*100),y:Math.round(c.y*100),a:Math.round(c.a*100),s:c.sir?1:0});c.v=0}P.car=null;P.x=x;P.y=y;P.vx=P.vy=0;return}}toast('Kein Platz zum Aussteigen');return}
   if(t.k==='enter'){P.car={id:t.car.id,seat:t.seat};if(t.seat===0){const c=t.car;c.tx=c.x;c.ty=c.y;c.ta=c.a;c.v=0;c.vx=c.vy=0;c.steer=0}SND.door(P.x,P.y,false);return}
@@ -770,6 +789,8 @@ function onEvent(from,d,local){
   if(t==='yl'){const x=d.x/100,y=d.y/100;const src=from===MYID?P:PEERS.get(from);if(src)src.bubble={t:String(d.m||'Polizei!').slice(0,40),until:now()+1800};if(isHost())npcYell(x,y,from);return}
   if(t==='gr'){const g={k:'gren',x:d.x/100,y:d.y/100,x2:d.x2/100,y2:d.y2/100,dur:900};addFx(g);setTimeout(()=>flashBang(g.x2,g.y2,from),900);return}
   if(t==='dr'){if(isHost())hostDoor(d);return}
+  if(t==='hc'){if(isHost())hostHeli(d,from);return}
+  if(t==='hx'){if(inHeli())heliExit(d.r===1);return}
   if(t==='rv'){if(d.p===MYID&&P.st==='down'){P.st='ok';P.hp=45;P.downT=0;addRadio('Du wurdest versorgt. Weiter geht’s!','good')}return}
   if(t==='dn'){const p=from===MYID?null:PEERS.get(from);addRadio(`${p?p.name:'Du'}: Kollege verwundet!`,'bad');if(isHost()){stat(from).down++;dispCopDown(from)}return}
   if(t==='cp'){const c=CARS.get(d.id);if(c&&!(P.car&&P.car.id===d.id&&amDriver())){c.x=c.tx=d.x/100;c.y=c.ty=d.y/100;c.a=c.ta=d.a/100;c.v=0;c.sir=d.s===1;c.drvBy=null}return}
@@ -800,7 +821,7 @@ function flashBang(x,y,from){SND.bang(x,y);addFx({k:'flash',x,y,dur:600});
 /* ---------- Host: Türen, Festnahmen, Schaden ---------- */
 const DOORLOCAL=new Map();
 function hostDoor(d){const D=DOORS[d.i];if(!D)return;if(d.op==='o'&&!D.locked)D.open=true;else if(d.op==='c'&&!D.broken)D.open=false;
-  else if(d.op==='k'){if(D.locked&&!D.broken){if(Math.random()<.45){D.broken=true;D.open=true}}else if(!D.broken){D.open=true;if(Math.random()<.3)D.broken=true}
+  else if(d.op==='k'){const sek=d.by&&unitOf(d.by)==='sek';if(sek&&!D.broken){D.broken=true;D.open=true;SND.door&&0}else if(D.locked&&!D.broken){if(Math.random()<.45){D.broken=true;D.open=true}}else if(!D.broken){D.open=true;if(Math.random()<.3)D.broken=true}
     pathDoorOpen();hearNoise(D.x,D.y,10);for(const n of NPCS.values())if(n.k==='sus'&&dist(n.x,n.y,D.x,D.y)<5&&n.st==='idle'){n.st='alert';n.react=.4+Math.random()*.5}}
   doorChanged(D);sendWorld(false)}
 function copPos(id){if(id===MYID)return{x:P.x,y:P.y};const p=PEERS.get(id);return p?{x:p.dx,y:p.dy}:null}
@@ -819,7 +840,7 @@ function npcDamage(n,dmg,w,by){if(n.st==='dead'||n.st==='gone')return;const pid=
   n.hp-=dmg;n.morale=(n.morale||.6)-.25;if(n.hp<45&&!n.injCall){n.injCall=1;dispInjured(n);if(isCop&&n.k!=='sus')callAdd('gewalt',n.x,n.y,{title:'Schüsse auf Unbeteiligte'})}
   if(n.hp<=0){n.hp=0;const was=n.st;n.st='dead';if(isCop&&n.k==='sus'&&!n.flagged)stat(pid).neut++;WS_FORCE=true;return}
   if(n.k==='sus'&&(n.st==='idle'||n.st==='surr'&&!n.fake)){n.st='alert';n.react=.2}
-  if(n.k==='sus'&&n.hp<45&&Math.random()<.5&&n.st!=='cuffed'){n.st='surr';n.wp='none';n.fake=false}
+  if(n.k==='sus'&&!n.nosurr&&n.hp<45&&Math.random()<.5&&n.st!=='cuffed'){n.st='surr';n.wp='none';n.fake=false}
   if(n.k==='civ'&&n.st!=='secured')n.st='cower';if(n.k==='amb'){n.st='panic';n.panicT=8;n.px=n.x+(Math.random()-.5);n.py=n.y}
   if(n.hp<45&&(n.k==='amb'||n.k==='civ'||n.k==='hos')){n.st='down';delete n.ord}
   WS_FORCE=true}
@@ -883,7 +904,7 @@ function simNpc(n,dt){
   if(n.ord&&ordTick(n,dt))return;
   if(n.st==='dead'||n.st==='gone'||n.st==='cuffed'||n.st==='free'||n.st==='secured'||n.st==='hostage')return;
   if(n.morale==null)n.morale=n.k==='sus'?.6:.3;
-  if(n.st==='stun'){n.stunT-=dt;if(n.stunT<=0){n.st=(n.k==='sus'&&(n.morale<.55||n.wp==='none'))?'surr':n.k==='sus'?'alert':'cower';if(n.st==='surr'){n.dropWp=n.wp;n.wp='none'}n.react=.4}return}
+  if(n.st==='stun'){n.stunT-=dt;if(n.stunT<=0){n.st=(n.k==='sus'&&!n.nosurr&&(n.morale<.55||n.wp==='none'))?'surr':n.k==='sus'?'alert':'cower';if(n.st==='surr'){n.dropWp=n.wp;n.wp='none'}n.react=.4}return}
   if(n.k==='amb')return simAmb(n,dt);
   if(n.k==='civ'){if(n.st==='panic'){n.panicT=(n.panicT||4)-dt;const ex=n.exit||(n.exit=n.b!=null&&BLDS[n.b].entry?BLDS[n.b].entry:{x:n.x,y:n.y});if(followPath(n,ex.x,ex.y,2.3,dt)||n.panicT<-6)n.st='cower'}return}
   // Verdächtige
@@ -891,12 +912,14 @@ function simNpc(n,dt){
   if(n.st==='surr'){n.surrT=(n.surrT||0)+dt;if(n.fake&&n.surrT>3){const near=copList().filter(c=>dist(c.x,c.y,n.x,n.y)<7);const watched=near.some(c=>Math.abs(angDiff(c.a,Math.atan2(n.y-c.y,n.x-c.x)))<.5);if(!watched&&Math.random()<dt*.4){n.st='fight';n.wp=n.dropWp||'pistol';n.fake=false;n.fireT=.4}}return}
   const vis=visibleCops(n,18,n.st==='idle'?1.2:Math.PI);let tgt=vis[0];
   if(!tgt&&UNITS.size&&n.st!=='idle'){let bo=null,bd=18;for(const o of NPCS.values()){if(!o.unit||o.st==='dead'||(o.k!=='cop'&&o.k!=='sek'))continue;const d=dist(o.x,o.y,n.x,n.y);if(d<bd&&los(n.x,n.y,o.x,o.y)){bd=d;bo=o}}if(bo)tgt={c:{id:bo.id,x:bo.x,y:bo.y,mov:true,npc:1},d:bd}}
+  if(n.amok&&amokTick(n,tgt,dt))return;
+  if(n.sleep&&n.st==='idle'){if(tgt&&tgt.d<4&&Math.random()<dt*.6){n.sleep=0;n.st='alert';n.react=1.2}return}
   if(n.st==='idle'){if(n.wander==null||n.wander<0){n.wander=2+Math.random()*4;n.wa=Math.random()*6.28}n.wander-=dt;n.a=lerp(n.a,n.a+angDiff(n.a,n.wa),dt*2);
     if(tgt){n.st='alert';n.react=([1.1,.8,.55][diff])*(.7+Math.random()*.6)}return}
   if(n.st==='alert'){if(tgt){turnTo(n,Math.atan2(tgt.c.y-n.y,tgt.c.x-n.x),5,dt);n.lastX=tgt.c.x;n.lastY=tgt.c.y;n.lost=0;n.react-=dt;
       if(n.react<=0){if(n.wp==='none'&&!n.melee)n.st='flee';else if(n.wp==='none'||n.wp==='knife')n.st=n.morale<.35?'flee':'fight';else n.st='fight';n.fireT=.2}}
     else{n.lost=(n.lost||0)+dt;if(n.lost>8)n.st='idle'}return}
-  if(n.st==='fight'){if(n.morale<.15&&Math.random()<dt*.5){n.st='flee';return}
+  if(n.st==='fight'){if(!n.nosurr&&n.morale<.15&&Math.random()<dt*.5){n.st='flee';return}
     const ranged=n.wp==='pistol'||n.wp==='rifle';
     if(tgt){n.lastX=tgt.c.x;n.lastY=tgt.c.y;n.lost=0;const al=turnTo(n,Math.atan2(tgt.c.y-n.y,tgt.c.x-n.x),ranged?4:6,dt);
       if(ranged){n.fireT=(n.fireT||0)-dt;if(al<.15&&n.fireT<=0)npcShoot(n,tgt.c);if(tgt.d>14)followPath(n,tgt.c.x,tgt.c.y,1.2,dt)}
@@ -1027,14 +1050,14 @@ let WS_T=0,WS_TICK=0,WS_FORCE=false;let WS_MKEY='';const KNOWN=new Map(),KNOWNC=
 const NEAR_R=34;
 function npcFull(n){return[n.id,NK.indexOf(n.k),Math.round(n.x*10),Math.round(n.y*10),Math.round(n.a*10),NS.indexOf(n.st),Math.round(n.hp),NW.indexOf(n.wp),n.sk,n.cl,ROLES.indexOf(n.r)]}
 const DOOR_CHG=new Set(),DOOR_ND=new Set();
-function doorChanged(D){DOOR_CHG.add(D.i);if(D.open||D.broken)DOOR_ND.add(D.i);else DOOR_ND.delete(D.i)}
-function doorRows(ids){const r=[];for(const i of ids){const D=DOORS[i];r.push(i,D.broken?2:D.open?1:0)}return r}
+function doorChanged(D){DOOR_CHG.add(D.i);if(D.lk0==null)D.lk0=D.locked;if(D.open||D.broken||D.locked!==D.lk0)DOOR_ND.add(D.i);else DOOR_ND.delete(D.i)}
+function doorRows(ids){const r=[];for(const i of ids){const D=DOORS[i];r.push(i,D.broken?2:D.open?1:(D.lk0!=null&&D.locked!==D.lk0)?(D.locked?3:4):0)}return r}
 function peerPos(id){const p=PEERS.get(id);const st=curStation();return p&&p.seen?{x:p.dx,y:p.dy}:{x:st.spawn.x,y:st.spawn.y}}
 function sendWorld(full,target){if(!ROOM)return;WS_TICK++;const amb=WS_TICK%3===0;
   const com={};if(WS_RM.length)com.rm=WS_RM.splice(0);
   if(full||WS_TICK%10===0){const pc=[];for(const c of CARS.values())if(c.k==='pol'&&!carOccupants(c.id)[0])pc.push([c.id,Math.round(c.x*100),Math.round(c.y*100),Math.round(c.a*100),c.sir?1:0]);com.pc=pc}
   if(DOOR_CHG.size){com.dd=doorRows(DOOR_CHG);DOOR_CHG.clear()}
-  com.ht=Date.now();if(FIRES.size||WS_TICK%10===0)com.fi=[...FIRES.values()].map(f=>[f.id,Math.round(f.x*10),Math.round(f.y*10),Math.round(f.hp)]);
+  com.ht=Date.now();{const h=heliRow();if(h)com.hl=h}if(FIRES.size||WS_TICK%10===0)com.fi=[...FIRES.values()].map(f=>[f.id,Math.round(f.x*10),Math.round(f.y*10),Math.round(f.hp)]);
   if(full||WS_TICK%10===0||WS_FORCE){com.ca=CALLS.filter(c=>c.st!=='erledigt'||Date.now()-c.tEnd<120000).map(c=>({id:c.id,typ:c.typ,p:c.p,x:Math.round(c.x),y:Math.round(c.y),title:c.title,addr:c.addr,st:c.st,units:c.units,players:c.players,t0:c.t0}));com.un=[...UNITS.values()].map(u=>({id:u.id,kind:u.kind,name:u.name,st:u.st}))}
   if(M){M.sc=HS;const mk=JSON.stringify(M);if(full||mk!==WS_MKEY||WS_TICK%20===0){com.m=M;WS_MKEY=mk}}
   if(full||WS_TICK%10===0){com.inc=[...INCS].map(([id,v])=>[id,v.r,Math.round(v.x*10),Math.round(v.y*10)])}
@@ -1045,7 +1068,7 @@ function sendWorld(full,target){if(!ROOM)return;WS_TICK++;const amb=WS_TICK%3===
       const known=K.has(n.id);if(known&&!imp&&!amb&&!full)continue;
       const r=npcFull(n);const key=r.slice(1,8).join(',');if(known&&K.get(n.id)===key)continue;K.set(n.id,key);rows.push(known?r.slice(0,8):r)}
     if(rows.length)d.n=rows;
-    if(full||amb||UNITS.size){const t=[];for(const c of CARS.values()){if(c.k==='pol')continue;if(c.k==='civ'&&!amb&&!full)continue;if(c.k==='civ'&&(Math.abs(c.x-pos.x)>42||Math.abs(c.y-pos.y)>34))continue;
+    if(full||amb||UNITS.size){const t=[];for(const c of CARS.values()){if(c.k==='pol'||c.tr)continue;if(c.k==='civ'&&!amb&&!full)continue;if(c.k==='civ'&&(Math.abs(c.x-pos.x)>42||Math.abs(c.y-pos.y)>34))continue;
       const key=[Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),c.sir?1:0,Math.round(c.hp||100)].join(',');if(!full&&KC.get(c.id)===key&&!c.v)continue;KC.set(c.id,key);t.push([c.id,KCAR.indexOf(c.k),Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),c.col,c.sir?1:0,Math.round(c.hp||100)])}if(t.length)d.t=t}
     if(Object.keys(d).length>(full?1:0))ROOM.ws(d,pid)}
   for(const[pid]of KNOWN)if(!ROOM.peerIds().includes(pid)){KNOWN.delete(pid);KNOWNC.delete(pid)}}
@@ -1062,12 +1085,13 @@ function onWorld(d){
     if(d.f)for(const id of[...NPCS.keys()])if(!seen.has(id))NPCS.delete(id)}
   if(Array.isArray(d.rm))for(const id of d.rm){NPCS.delete(id);if(CARS.has(id)&&CARS.get(id).k!=='pol')CARS.delete(id)}
   if(Array.isArray(d.t)){for(const r of d.t){let c=CARS.get(r[0]);if(!c){c=mkCar(r[0],KCAR[r[1]]||'civ',r[2]/10,r[3]/10,r[4]/100,r[6])}c.tx=r[2]/10;c.ty=r[3]/10;c.ta=r[4]/100;c.v=r[5]/10;c.col=r[6];c.sir=r[7]===1;if(r[8]!=null)c.hp=r[8];if(c.k==='sus'&&c.hp<=0)c.bailed=true;c.lastT=now()}
-    if(d.f)for(const c of[...CARS.values()])if(c.k!=='pol'&&!d.t.some(r=>r[0]===c.id))CARS.delete(c.id)}
+    if(d.f)for(const c of[...CARS.values()])if(c.k!=='pol'&&!c.tr&&!d.t.some(r=>r[0]===c.id))CARS.delete(c.id)}
+  if(d.hl&&!isHost())onHeliRow(d.hl);
   if(Array.isArray(d.fi))FIREV=d.fi.map(r=>({id:r[0],x:r[1]/10,y:r[2]/10,hp:r[3]}));if(Array.isArray(d.ca))CALLV=d.ca;if(Array.isArray(d.un))UNITV=d.un;
   if(Array.isArray(d.inc))INCV=d.inc.map(r=>({id:r[0],r:r[1],x:r[2]/10,y:r[3]/10}));
   if(Array.isArray(d.pc))for(const r of d.pc){const c=CARS.get(r[0]);if(!c||(P.car&&P.car.id===c.id&&amDriver()))continue;if(c.drvBy&&now()-c.lastT<1500)continue;c.tx=r[1]/100;c.ty=r[2]/100;c.ta=r[3]/100;c.v=0;c.sir=r[4]===1}
-  if(Array.isArray(d.dd)){if(d.dfull)for(const D of DOORS){if(D.open||D.broken){D.open=false;D.broken=false}}
-    for(let k=0;k+1<d.dd.length;k+=2){const D=DOORS[d.dd[k]];if(!D||now()-(DOORLOCAL.get(D.i)||0)<700)continue;const ch=d.dd[k+1];D.broken=ch===2;D.open=ch!==0}pathDoorOpen()}
+  if(Array.isArray(d.dd)){if(d.dfull)for(const D of DOORS){if(D.open||D.broken){D.open=false;D.broken=false}if(D.lk0!=null)D.locked=D.lk0}
+    for(let k=0;k+1<d.dd.length;k+=2){const D=DOORS[d.dd[k]];if(!D||now()-(DOORLOCAL.get(D.i)||0)<700)continue;const ch=d.dd[k+1];if(D.lk0==null)D.lk0=D.locked;if(ch===3||ch===4){D.locked=ch===3;D.open=false;D.broken=false;continue}D.locked=D.lk0;D.broken=ch===2;D.open=ch!==0}pathDoorOpen()}
   if(d.m&&typeof d.m==='object'){const old=M;M=d.m;if(M.sc)for(const k in M.sc)HS[k]=M.sc[k];onMChange(old)}
 }
 function incList(){if(isHost())return[...INCS].map(([id,v])=>({id,r:v.r,x:v.x,y:v.y}));return INCV.map(v=>{const n=NPCS.get(v.id);return n&&now()-(n.upT||0)<3000?{id:v.id,r:v.r,x:n.x,y:n.y}:v})}
@@ -1080,7 +1104,7 @@ function smoothRemote(dt){const k=Math.min(1,dt*10);
     if(dist(p.dx,p.dy,p.x,p.y)>4){p.dx=p.x;p.dy=p.y}else{p.dx+=(p.x-p.dx)*Math.min(1,dt*12);p.dy+=(p.y-p.dy)*Math.min(1,dt*12)}p.da+=angDiff(p.da,p.a)*Math.min(1,dt*15)}
 }
 function hostTick(dt){
-  dodgeTick(dt);chatterTick(dt);
+  dodgeTick(dt);chatterTick(dt);heliTick(dt);
   if(!M)M=newShift();
   ensureAmbient();
   FRAME++;
@@ -1122,6 +1146,17 @@ function chatterTick(dt){CHAT_T-=dt;if(CHAT_T>0)return;CHAT_T=.7+Math.random()*.
     else if(n.k==='sus'&&n.st==='surr'&&Math.random()<.3)npcSay(n,R_(['Nicht schießen!','Ich hab nix gemacht!','Okay, okay!']));
     else if(n.k==='sus'&&n.st==='cuffed'&&Math.random()<.25)npcSay(n,R_(['Ich will meinen Anwalt!','Das ist Polizeigewalt!','Die sind zu eng!']));
     else if(n.k==='civ'&&n.st==='cower'&&Math.random()<.3)npcSay(n,R_(['Bitte helfen Sie mir!','Hier drüben!','Nicht schießen!']))}}
+
+/* ---- Amoktäter (Host): sucht gezielt Menschen, ergibt sich nicht ---- */
+function amokTick(n,tgt,dt){if(n.st==='surr'||n.st==='flee')n.st='fight';if(tgt){n.st='fight';return false}
+  n.fireT=(n.fireT||0)-dt;n.huntT=(n.huntT||0)-dt;
+  // Opfer in Sicht?
+  let v=null,vd=16;for(const o of NPCS.values()){if((o.k!=='civ'&&o.k!=='amb'&&o.k!=='hos')||o.st==='dead'||o.st==='gone')continue;if(Math.abs(o.x-n.x)>vd||Math.abs(o.y-n.y)>vd)continue;const d=dist(o.x,o.y,n.x,n.y);if(d<vd&&los(n.x,n.y,o.x,o.y)){vd=d;v=o}}
+  if(v){n.st='fight';const al=turnTo(n,Math.atan2(v.y-n.y,v.x-n.x),3.5,dt);if(al<.2&&n.fireT<=0){npcShoot(n,{x:v.x,y:v.y,id:v.id,npc:1,mov:v.st==='panic'});if(n.burst===0)n.fireT+=1.2+Math.random()*1.6}
+    if(vd>9)followPath(n,v.x,v.y,1.1,dt);if(Math.random()<dt*.15)npcSay(n,R_(['Ihr seid alle schuld!','Keiner kommt hier raus!','Lauft doch!']));return true}
+  // weitersuchen: zufällige Punkte im Gebäude, später auch draußen
+  if(!n.hunt||n.huntT<=0||followPath(n,n.hunt.x,n.hunt.y,1.25,dt)){n.huntT=8+Math.random()*6;const b=n.b!=null?BLDS[n.b]:null;n.hunt=b&&Math.random()<.85?freeFloor(b):{x:n.x+(Math.random()-.5)*30,y:n.y+(Math.random()-.5)*30}}
+  n.st='alert';n.react=.3;return true}
 /* ===================== SCHICHT & EINSÄTZE (Host) ===================== */
 const MTYPES={
   tanke:{t:'Bewaffneter Raubüberfall',kinds:['gas','kiosk'],sus:[2,2,3],wp:['pistol','rifle','pistol'],civ:3,hos:0,det:'Zwei bewaffnete Täter im Verkaufsraum, Angestellte vor Ort'},
@@ -1130,22 +1165,32 @@ const MTYPES={
   bar:{t:'Schlägerei',kinds:['bar'],sus:[3,3,4],wp:['none','none','knife','none'],melee:true,civ:6,hos:0,mor:.4,det:'Mehrere aggressive Personen, möglicherweise ein Messer. Möglichst ohne Schusswaffe lösen'},
   dieb:{t:'Ladendiebstahl, Täter flüchtig',kinds:['kiosk','shop','store'],sus:[1,1,1],wp:['none'],civ:3,hos:0,mor:.5,flee:true,det:'Täter flüchtet bei Sichtkontakt'},
   haeusl:{t:'Häusliche Gewalt',kinds:['house','apart'],sus:[1,1,1],wp:['knife'],melee:true,civ:1,hos:0,mor:.55,det:'Lautstarker Streit, Nachbarn hören Schreie. Täter eventuell bewaffnet'},
-  flucht:{t:'Fahrzeugflucht',car:true,det:'Gestohlener schwarzer Kombi. Fahrzeug stoppen, Insassen festnehmen'}
+  flucht:{t:'Fahrzeugflucht',car:true,det:'Gestohlener schwarzer Kombi. Fahrzeug stoppen, Insassen festnehmen'},
+  // ---- SEK-Lagen (extreme Lagen, eigene Eintragung als SEK) ----
+  amok:{sek:true,t:'Amoklauf',kinds:['school','shop','office','hotel','store'],sus:[1,2,2],wp:['rifle','pistol'],civ:14,hos:0,mor:1,amok:true,nosurr:true,det:'Schüsse im Gebäude, mehrere Verletzte. Täter schießt gezielt auf Menschen. Sofort eingreifen – jede Sekunde zählt'},
+  barri:{sek:true,t:'Bewaffneter Täter verbarrikadiert',kinds:['apart','house'],sus:[1,1,2],wp:['rifle','pistol'],civ:0,hos:0,mor:.95,lock:1,det:'Mann mit Langwaffe hat sich verbarrikadiert und droht zu schießen. Türen verschlossen. Absperren, SEK führt den Zugriff'},
+  geisels:{sek:true,t:'Geiselnahme (SEK-Lage)',kinds:['bank','office','cafe','store'],sus:[3,3,4],wp:['rifle','pistol','rifle','pistol'],civ:0,hos:3,mor:.9,lock:.7,det:'Mehrere schwer bewaffnete Täter halten Geiseln fest. Täter drohen bei Sturm mit Erschießung. Zugriff nur durch das SEK'},
+  zugriff:{sek:true,t:'Hochrisiko-Festnahme',kinds:['apart','house'],sus:[4,5,6],wp:['pistol','knife','rifle','none','pistol','shot'],civ:1,hos:0,mor:.75,lock:1,sleep:.5,det:'Haftbefehl gegen bewaffnete Bande, Durchsuchungsbeschluss liegt vor. Täter teils schlafend. Wohnung verschlossen – Zugriff durch das SEK'}
 };
-const MTYPE_KEYS=Object.keys(MTYPES);
-function newShift(){const types={};MTYPE_KEYS.forEach(k=>types[k]=1);return{id:uid(),st:'lobby',cfg:{n:3,diff:1,ff:0,types,rev:0},n:0,mis:null,res:[],sc:{},names:{},t:Date.now()}}
+const SEK_KEYS=Object.keys(MTYPES).filter(k=>MTYPES[k].sek);
+const MTYPE_KEYS=Object.keys(MTYPES).filter(k=>!MTYPES[k].sek);
+function newShift(){const types={};MTYPE_KEYS.forEach(k=>types[k]=1);return{id:uid(),st:'lobby',cfg:{n:3,diff:1,ff:0,types,rev:0,sek:1,stypes:Object.fromEntries(SEK_KEYS.map(k=>[k,1]))},n:0,mis:null,res:[],sc:{},names:{},t:Date.now()}}
 function isMis(n){return M&&M.n&&n.id.startsWith('m'+M.n+'_')}
 function setM(patch){const old=JSON.parse(JSON.stringify(M));Object.assign(M,patch);M.t=Date.now();WS_FORCE=true;onMChange(old)}
 function hostCmd(d){if(!isHost())return;
-  if(d.k==='cfg'&&M.st==='lobby'){const c=d.c||{};const oldRev=M.cfg.rev;M.cfg={n:clamp(+c.n||3,1,8),diff:clamp(+c.diff|0,0,2),ff:c.ff?1:0,types:c.types||M.cfg.types,rev:clamp(+c.rev|0,0,STATIONS.length-1)};if(M.cfg.rev!==oldRev)onMChange({st:M.st,cfg:{rev:oldRev}});WS_FORCE=true;UI.dirty=true}
+  if(d.k==='cfg'&&M.st==='lobby'){const c=d.c||{};const oldRev=M.cfg.rev;M.cfg={n:clamp(+c.n||3,1,8),diff:clamp(+c.diff|0,0,2),ff:c.ff?1:0,types:c.types||M.cfg.types,rev:clamp(+c.rev|0,0,STATIONS.length-1),sek:clamp(+c.sek|0,0,3),stypes:c.stypes||M.cfg.stypes||{}};if(M.cfg.rev!==oldRev)onMChange({st:M.st,cfg:{rev:oldRev}});WS_FORCE=true;UI.dirty=true}
   else if(d.k==='start'&&M.st==='lobby'){for(const k in HS)delete HS[k];setM({n:0,res:[],sc:{}});nextMission()}
-  else if(d.k==='skip'&&(M.st==='active'||M.st==='brief')){M.res.push({type:M.mis.type,title:M.mis.title,fail:1,arr:0,neut:0,cas:0,time:0});cleanupMission();setM({st:'clear'});hostRadio('Leitstelle: Einsatz abgebrochen.','bad');nextOrReturn()}
+  else if(d.k==='skip'&&(M.st==='active'||M.st==='brief')){M.res.push({type:M.mis.type,sek:M.mis.sek?1:0,title:M.mis.title,fail:1,arr:0,neut:0,cas:0,time:0});cleanupMission();setM({st:'clear'});hostRadio('Leitstelle: Einsatz abgebrochen.','bad');nextOrReturn()}
   else if(d.k==='abort'){cleanupMission();setM({st:'lobby',mis:null,n:0});hostRadio('Leitstelle: Schicht beendet. Alle Einheiten frei.','radio')}
   else if(d.k==='debrief'&&M.st==='return')setM({st:'debrief',mis:null})
   else if(d.k==='lobby'&&M.st==='debrief')setM({st:'lobby',mis:null,n:0})}
-function cleanupMission(){for(const n of[...NPCS.values()])if(n.id[0]==='m')removeNpc(n.id);for(const c of[...CARS.values()])if(c.k==='sus')removeCar(c.id)}
+function cleanupMission(){unlockMission();for(const n of[...NPCS.values()])if(n.id[0]==='m')removeNpc(n.id);for(const c of[...CARS.values()])if(c.k==='sus')removeCar(c.id)}
 function nextOrReturn(){if(M.n<M.cfg.n)setTimeout(()=>{if(isHost()&&M.st==='clear')nextMission()},500);else{setM({st:'return',mis:{id:'ret',type:'ret',title:'Zurück zur Wache',addr:'Polizeirevier',x:curStation().entry.x,y:curStation().entry.y}});hostRadio('Leitstelle: Alle Einsätze erledigt. Kommt zurück zur Wache zum Einsatzbericht.','radio')}}
-function nextMission(){cleanupMission();const enabled=MTYPE_KEYS.filter(k=>M.cfg.types[k]);const last=M.mis&&M.mis.type;let opts=enabled.filter(k=>k!==last);if(!opts.length)opts=enabled.length?enabled:['tanke'];
+function nextMission(){cleanupMission();
+  // SEK-Lagen gleichmäßig über die Schicht verteilen
+  const sekDone=(M.res||[]).filter(r=>r.sek).length+(M.sekSkip||0);const remSlots=M.cfg.n-M.n;const sekLeft=Math.min(remSlots,(M.cfg.sek|0)-sekDone);const sekOn=SEK_KEYS.filter(k=>(M.cfg.stypes||{})[k]);
+  const wantSek=sekOn.length&&sekLeft>0&&Math.random()<sekLeft/remSlots;
+  const enabled=wantSek?sekOn:MTYPE_KEYS.filter(k=>M.cfg.types[k]);const last=M.mis&&M.mis.type;let opts=enabled.filter(k=>k!==last);if(!opts.length)opts=enabled.length?enabled:['tanke'];
   const type=pick(opts);const D=MTYPES[type];const n=M.n+1;const diff=M.cfg.diff;let mis;
   const ST=curStation();
   if(D.car){let c=null;for(let k=0;k<30&&!c;k++)c=spawnCar('s'+n,'sus',110,260);if(!c){for(let k=0;k<30&&!c;k++)c=spawnCar('s'+n,'sus',40,400)}
@@ -1156,14 +1201,16 @@ function nextMission(){cleanupMission();const enabled=MTYPE_KEYS.filter(k=>M.cfg
     // Türen zurücksetzen (geschlossen), verschlossene bleiben verschlossen
     if(!b.doorList)b.doorList=DOORS.filter(d=>d.b===b.id).map(d=>d.i);for(const i of b.doorList){const d=DOORS[i];if(d.open||d.broken){d.open=false;d.broken=false;doorChanged(d)}}
     let first=null;
-    for(let k=0;k<ns;k++){const p=freeFloor(b,rnd);if(k===0)first=p;const s=mkNpc(`m${n}_s${k}`,'sus',p.x,p.y,{wp:D.wp[k%D.wp.length],b:b.id});s.morale=(D.mor||.62)+[-.15,0,.15][diff]+(rnd()-.5)*.15;s.melee=!!D.melee;s.fakeP=diff===2&&s.wp!=='none'?.25:diff===1&&s.wp!=='none'?.08:0;if(D.flee)s.morale=.3}
+    for(let k=0;k<ns;k++){const p=freeFloor(b,rnd);if(k===0)first=p;const s=mkNpc(`m${n}_s${k}`,'sus',p.x,p.y,{wp:D.wp[k%D.wp.length],b:b.id});s.morale=(D.mor||.62)+[-.15,0,.15][diff]+(rnd()-.5)*.15;if(D.amok){s.amok=1;s.nosurr=1;s.morale=1}if(D.sek&&!D.amok)s.hard=1;if(D.sleep&&rnd()<D.sleep)s.sleep=1;s.melee=!!D.melee;s.fakeP=diff===2&&s.wp!=='none'?.25:diff===1&&s.wp!=='none'?.08:0;if(D.flee)s.morale=.3}
+    if(D.lock)lockMission(b,D.lock);
     for(let k=0;k<(D.hos||0)+(diff===2&&D.hos?1:0);k++){const p=freeFloor(b,rnd,first);mkNpc(`m${n}_h${k}`,'hos',p.x,p.y,{b:b.id})}
     for(let k=0;k<(D.civ||0);k++){const p=freeFloor(b,rnd);mkNpc(`m${n}_c${k}`,'civ',p.x,p.y,{b:b.id})}
     // Schaulustige vor dem Gebäude
     const ng=3+Math.floor(rnd()*4)+(type==='bank'?3:0);for(let k=0;k<ng;k++){for(let q=0;q<20;q++){const a=rnd()*6.28,r=4+rnd()*4;const x=b.entry.x+Math.cos(a)*r,y=b.entry.y+Math.sin(a)*r;if(!inMap(x,y)||buildingAt(x,y)||circleHits(x,y,.25))continue;const g=mkNpc(`m${n}_g${k}`,'amb',x,y,{r:'gaff',st:'walk'});g.home={x,y};g.look={x:b.entry.x,y:b.entry.y};break}}
-    const nm=b.name&&b.name!==KIND_NAME[b.kind]?b.name+', ':'';mis={id:uid(),type,title:D.t,addr:nm+addrOf(b),b:b.id,x:b.entry.x,y:b.entry.y,det:D.det}}
+    const nm=b.name&&b.name!==KIND_NAME[b.kind]?b.name+', ':'';mis={id:uid(),type,title:D.t,addr:nm+addrOf(b),b:b.id,x:b.entry.x,y:b.entry.y,det:D.det};if(D.sek){mis.sek=1;mis.stg=stagingPoint(b)}}
   setM({st:'brief',n,mis});
-  hostRadio(`Leitstelle an alle Streifen: ${mis.title}, ${mis.addr}. ${D.det}. Kommen.`,'radio');
+  if(D.sek){hostRadio(`🚨 SEK-ALARM! ${mis.title}, ${mis.addr}. ${D.det}.`,'bad');hostRadio(sekPlayers()?'Leitstelle: SEK-Kräfte zum Bereitstellungsraum. Streifen: Absperrung, Evakuierung, Schaulustige fernhalten.':'Leitstelle: SEK Stuttgart wird alarmiert. Streifen: Absperrung, erste Maßnahmen.','radio')}
+  else hostRadio(`Leitstelle an alle Streifen: ${mis.title}, ${mis.addr}. ${D.det}. Kommen.`,'radio');
   setTimeout(()=>{if(isHost()&&M.st==='brief'&&M.mis&&M.mis.id===mis.id)setM({st:'active'})},3500)}
 let MT=0;
 function missionTick(dt){if(!M)return;for(const p of PEERS.values())if(p.name)M.names[p.id]=p.name;M.names[MYID]=ME.name;
@@ -1174,18 +1221,19 @@ function missionTick(dt){if(!M)return;for(const p of PEERS.values())if(p.name)M.
     const open=mine.filter(n=>(n.k==='sus'&&!['cuffed','dead','gone'].includes(n.st))||(n.k==='hos'&&!['free','dead'].includes(n.st))||(n.k==='civ'&&!['secured','dead'].includes(n.st)));
     // flüchtige Fußtäter: Marker folgt
     const runner=mine.find(n=>n.k==='sus'&&n.st==='flee');if(runner&&(M.mis.car||MTYPES[M.mis.type].flee)){M.mis.x=runner.x;M.mis.y=runner.y}
-    if(doneCar&&!open.length&&(mine.length||!M.mis.car)){const r={type:M.mis.type,title:M.mis.title,arr:mine.filter(n=>n.k==='sus'&&n.st==='cuffed').length,neut:mine.filter(n=>n.k==='sus'&&n.st==='dead').length,cas:mine.filter(n=>n.k!=='sus'&&n.st==='dead').length,sus:mine.filter(n=>n.k==='sus').length,time:Math.round((Date.now()-M.t)/1000)};
+    if(doneCar&&!open.length&&(mine.length||!M.mis.car)){const r={type:M.mis.type,sek:M.mis.sek?1:0,title:M.mis.title,arr:mine.filter(n=>n.k==='sus'&&n.st==='cuffed').length,neut:mine.filter(n=>n.k==='sus'&&n.st==='dead').length,cas:mine.filter(n=>n.k!=='sus'&&n.st==='dead').length,sus:mine.filter(n=>n.k==='sus').length,time:Math.round((Date.now()-M.t)/1000)};
       M.res.push(r);setM({st:'clear'});hostRadio(`Leitstelle: Lage bereinigt. ${r.arr} festgenommen${r.neut?`, ${r.neut} neutralisiert`:''}${r.cas?`, ${r.cas} Unbeteiligte tot`:''}. Gute Arbeit.`,'good');
       setTimeout(()=>{if(isHost()&&M.st==='clear')nextOrReturn()},7000)}}
-  if(M.st==='return'){const cops=copList();const ST=curStation();const home=cops.length&&cops.every(c=>dist(c.x,c.y,ST.entry.x,ST.entry.y)<16||(buildingAt(c.x,c.y)===ST.b));if(home||Date.now()-M.t>120000)setM({st:'debrief',mis:null})}
+  if(M.st==='return'){const cops=copList();const ST=curStation();const home=cops.length&&cops.every(c=>{const S=stationOf(c.id);return dist(c.x,c.y,S.entry.x,S.entry.y)<16||buildingAt(c.x,c.y)===S.b});if(home||Date.now()-M.t>120000)setM({st:'debrief',mis:null})}
   // abgeführte Täter verschwinden nach einer Weile
   if(M.st!=='active')for(const n of NPCS.values())if(n.id[0]==='m'&&(n.st==='cuffed'||n.st==='dead')){n.goneT=(n.goneT||0)+.5;if(n.goneT>25)removeNpc(n.id)}
 }
 function onMChange(old){UI.dirty=true;if(!M)return;
   // Dienststelle gewechselt / erster Stand empfangen → auf das richtige Revier setzen
-  const ST=curStation();if(GAME_ON&&ST&&((old&&old.cfg&&old.cfg.rev!==M.cfg.rev&&M.st==='lobby')||(!old&&dist(P.x,P.y,ST.spawn.x,ST.spawn.y)>30&&P.spawnedAt&&now()-P.spawnedAt<20000))){
+  const ST=curStation();if(GAME_ON&&ST&&!isSek()&&((old&&old.cfg&&old.cfg.rev!==M.cfg.rev&&M.st==='lobby')||(!old&&dist(P.x,P.y,ST.spawn.x,ST.spawn.y)>30&&P.spawnedAt&&now()-P.spawnedAt<20000))){
     P.car=null;const sp=freeSpot(ST.spawn.x+(Math.random()-.5)*2,ST.spawn.y+(Math.random()-.5)*2);P.x=sp.x;P.y=sp.y;P.vx=P.vy=0;CAM.x=P.x;CAM.y=P.y;addRadio(`Dienststelle: ${ST.name}.`,'sys')}
   if(old&&old.st==='lobby'&&M.st==='brief'){equip();addRadio('Schicht beginnt – Ausrüstung aufgefüllt.','sys')}
+  if(M.mis&&M.mis.sek&&M.st==='brief'&&(!old||!old.mis||old.mis.id!==M.mis.id))sekAlarm(M.mis);
   if(M.st==='debrief'&&(!old||old.st!=='debrief'))UI.open('debrief');
   if(M.st==='lobby'&&old&&old.st==='debrief')UI.closeAll()}
 function objPos(){if(!M||!M.mis){const c=myCall();return c?{x:c.x,y:c.y}:NAV?{x:NAV.x,y:NAV.y}:null}if(M.mis.car){const c=CARS.get(M.mis.car);if(c&&!c.bailed&&c.k==='sus')return{x:c.x,y:c.y}}return{x:M.mis.x,y:M.mis.y}}
@@ -1193,6 +1241,22 @@ function misCounts(){const r={sus:0,susDone:0,hos:0,hosDone:0,civ:0,civDone:0};f
   if(n.k==='sus'){r.sus++;if(['cuffed','dead'].includes(n.st))r.susDone++}else if(n.k==='hos'){r.hos++;if(['free','dead'].includes(n.st))r.hosDone++}else if(n.k==='civ'){r.civ++;if(['secured','dead'].includes(n.st))r.civDone++}}return r}
 function scoreOf(s){s=s||{};return(s.arr||0)*100+(s.neut||0)*25+(s.res||0)*50-(s.unauth||0)*150-(s.civ||0)*200-(s.down||0)*40}
 function gradeOf(sc,n){const v=sc/Math.max(1,n);return v>=180?'S':v>=120?'A':v>=70?'B':v>=30?'C':v>=0?'D':'F'}
+
+/* ---- SEK ---- */
+// Türen eines Lage-Gebäudes verschließen (Host) und nach der Lage wieder freigeben
+let LOCKED=[];
+function lockMission(b,p){for(const i of b.doorList){const D=DOORS[i];if(D.lk0==null)D.lk0=D.locked;if(!D.locked&&(D.ext||Math.random()<p)){D.locked=true;D.open=false;D.broken=false;LOCKED.push(i);doorChanged(D)}}}
+function unlockMission(){for(const i of LOCKED){const D=DOORS[i];D.locked=D.lk0;doorChanged(D)}LOCKED=[]}
+// Bereitstellungsraum: freie Stelle draußen, außer Sicht, 18–28 Einheiten vom Eingang
+function stagingPoint(b){const e=b.entry;let best=null;for(let k=0;k<60;k++){const a=Math.random()*6.28,r=18+Math.random()*10;const x=e.x+Math.cos(a)*r,y=e.y+Math.sin(a)*r;
+  if(!inMap(x,y)||buildingAt(x,y)||circleHits(x,y,.6))continue;const sc=(los(x,y,e.x,e.y)?5:0)+Math.abs(r-22)*.2;if(!best||sc<best.sc)best={x,y,sc}}return best?{x:best.x,y:best.y}:{x:e.x,y:e.y+12}}
+// Client: SEK-Alarm – SEK-Kräfte fliegen mit dem Hubschrauber oder fahren mit den SEK-Fahrzeugen
+function sekAlarm(mis){if(!isSek()){toast('🚨 SEK-Lage – Absperrung und Evakuierung, Zugriff durch das SEK'+(mis.type==='amok'?' (bei Amok: sofort eingreifen!)':''),5000);return}
+  const atBase=SEKST&&dist(P.x,P.y,SEKST.entry.x,SEKST.entry.y)<40;
+  toast(atBase?'🚨 SEK-ALARM – zum Hubschrauber (H-Landeplatz) oder in ein SEK-Fahrzeug':'🚨 SEK-ALARM – [J] Hubschrauber zur Abholung anfordern',6000);
+  if(mis.stg)setNav(mis.stg.x,mis.stg.y,'Bereitstellungsraum')}
+function sekRole(){if(!M||!M.mis||!M.mis.sek)return'';if(M.mis.type==='amok')return'Amok: Sofort eingreifen, Täter stoppen, Verletzte retten!';
+  return isSek()?'SEK: Aufklären, Türen öffnen (Q bricht jede Tür), Zugriff mit Blendgranaten':'Streife: Absperren, Schaulustige fernhalten, auf das SEK warten'}
 /* ===================== GRAFIK ===================== */
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const fogC=document.createElement('canvas'),fctx=fogC.getContext('2d');
@@ -1201,7 +1265,7 @@ let VW=0,VH=0,DPR=1;
 const QS={dpr:[1,1.5,2],bmax:[24,40,60],px:[10e6,20e6,34e6],rays:[110,170,240],det:[0,1,1]};
 let QL=(navigator.hardwareConcurrency||4)<=4||matchMedia('(pointer:coarse)').matches?1:2;
 function setQuality(l,why){l=clamp(l,0,2);if(l===QL)return;QL=l;ZB_CUR=0;resize();if(why)toast('Grafik: '+['Niedrig','Mittel','Hoch'][QL]+' '+why,2500)}
-function resize(){DPR=Math.min(QS.dpr[QL],devicePixelRatio||1);VW=innerWidth;VH=innerHeight;cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';fogC.width=Math.ceil(VW/2);fogC.height=Math.ceil(VH/2)}
+function resize(){DPR=Math.min(QS.dpr[QL],devicePixelRatio||1);VW=innerWidth;VH=innerHeight;cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';}
 addEventListener('resize',resize);resize();
 // Karte in Quadraten (Chunks) als Vektorgrafik in Bildschirmauflösung zeichnen und zwischenspeichern
 const CHU=16;const CHUNKS=new Map();let CHUNK_T=0,CH_BUDGET=0;let FG=null;
@@ -1307,18 +1371,29 @@ function updateCam(dt){const minD=Math.min(VW,VH);const c=myCar();const want=(c?
   CAM.x=lerp(CAM.x,tx,Math.min(1,dt*8));CAM.y=lerp(CAM.y,ty,Math.min(1,dt*8));CAM.shake=Math.max(0,CAM.shake-dt*1.5)}
 
 let VISPOLY=[];
-// Sichtpolygon als Vektor: Strahlen genau an die Ecken der sichtblockierenden Wände (±ε) plus Randkreis
+// Sichtpolygon als Vektor: Sichtkegel nach vorn (wie Door Kickers) + kleiner Nahbereich rundum.
+// Strahlen genau an die Ecken sichtblockierender Wände (±ε) und an die Kegelränder.
 const VIS_ANG=new Float64Array(8192);let VIS_N=0,VIS_MS=0;
-function computeVis(){const t0=performance.now();const R=P.car?36:22;const ox=P.x,oy=P.y;let n=0;const A=VIS_ANG;
-  const NC=QS.rays[QL]>>1;for(let i=0;i<NC;i++)A[n++]=i/NC*Math.PI*2-Math.PI;
-  const E=1e-4,R2=R*R;eachSeg(ox-R,oy-R,ox+R,oy+R,i=>{if(!segActive(i,1))return;
-    for(let e=0;e<2;e++){const x=e?SX2[i]:SX1[i],y=e?SY2[i]:SY1[i];const dx=x-ox,dy=y-oy;if(dx*dx+dy*dy>R2)continue;if(n>8180)return false;const a=Math.atan2(dy,dx);A[n++]=a-E;A[n++]=a;A[n++]=a+E}
-    // Wand schneidet den Sichtkreis: Schnittpunkte ebenfalls als Strahlrichtungen
-  });
+const FOV_FOOT=1.92,VIS_NEAR=1.6;   // ~110°, 3,2 m Nahbereich
+function visParams(car){return car?{fov:7,R:36,rn:36}:{fov:FOV_FOOT,R:22,rn:VIS_NEAR}}
+function visPoly(ox,oy,a,V,NC){const{fov,R,rn}=V;const full=fov>6.2,h=fov/2;let n=0;const A=VIS_ANG;const E=1e-4;
+  const wrap=x=>x>Math.PI?x-2*Math.PI:x<-Math.PI?x+2*Math.PI:x;
+  if(full){for(let i=0;i<NC;i++)A[n++]=i/NC*Math.PI*2-Math.PI}
+  else{for(let i=0;i<=NC;i++)A[n++]=wrap(a-h+i/NC*fov);for(let i=0;i<32;i++)A[n++]=i/32*Math.PI*2-Math.PI;for(const b of[a-h,a+h]){A[n++]=wrap(b-E);A[n++]=wrap(b+E)}}
+  const R2=R*R,rn2=(rn+.6)*(rn+.6);
+  eachSeg(ox-R,oy-R,ox+R,oy+R,i=>{if(!segActive(i,1))return;
+    for(let e=0;e<2;e++){const x=e?SX2[i]:SX1[i],y=e?SY2[i]:SY1[i];const dx=x-ox,dy=y-oy;const d2=dx*dx+dy*dy;if(d2>R2)continue;const g=Math.atan2(dy,dx);
+      if(!full&&d2>rn2&&Math.abs(angDiff(a,g))>h+.01)continue;if(n>8180)return false;A[n++]=wrap(g-E);A[n++]=g;A[n++]=wrap(g+E)}});
   const S=A.subarray(0,n).sort();const pts=new Float32Array(n*2);let m=0,la=-9;
-  for(let k=0;k<n;k++){const a=S[k];if(a-la<2e-5)continue;la=a;const dx=Math.cos(a),dy=Math.sin(a);const r=raycast(ox,oy,dx,dy,R,1);const d=r.hit?r.d+.06:r.d;pts[m++]=ox+dx*d;pts[m++]=oy+dy*d}
-  VISPOLY=pts.subarray(0,m);VIS_N=m>>1;VIS_MS=VIS_MS*.9+(performance.now()-t0)*.1}
-function canSee(x,y){if(dist(P.x,P.y,x,y)>(P.car?36:22))return false;return los(P.x,P.y,x,y)}
+  for(let k=0;k<n;k++){const g=S[k];if(g-la<2e-5)continue;la=g;const dx=Math.cos(g),dy=Math.sin(g);const rr=full||Math.abs(angDiff(a,g))<=h?R:rn;const r=raycast(ox,oy,dx,dy,rr,1);const d=r.hit?r.d+.06:r.d;pts[m++]=ox+dx*d;pts[m++]=oy+dy*d}
+  return pts.subarray(0,m)}
+function computeVis(){const t0=performance.now();const N=QS.rays[QL];
+  VISPOLY=visPoly(P.x,P.y,P.a,visParams(P.car),N);VIS_N=VISPOLY.length>>1;
+  // Sicht der Kollegen in der Nähe (geteiltes Lagebild)
+  for(const p of PEERS.values()){p.vis=null;if(!p.seen||!validPeer(p)||p.st==='down'||Math.abs(p.dx-CAM.x)>60||Math.abs(p.dy-CAM.y)>45)continue;p.vis=visPoly(p.dx,p.dy,p.da,visParams(p.car),N>>1)}
+  VIS_MS=VIS_MS*.9+(performance.now()-t0)*.1}
+function seesFrom(ox,oy,a,car,x,y){const V=visParams(car);const d=dist(ox,oy,x,y);if(d>V.R)return false;if(d>V.rn+.3&&Math.abs(angDiff(a,Math.atan2(y-oy,x-ox)))>V.fov/2+.03)return false;return los(ox,oy,x,y)}
+function canSee(x,y){if(seesFrom(P.x,P.y,P.a,P.car,x,y))return true;for(const p of PEERS.values())if(p.vis&&seesFrom(p.dx,p.dy,p.da,p.car,x,y))return true;return false}
 
 function W2S(x,y){return[(x-CAM.x)*CAM.z+VW/2,(y-CAM.y)*CAM.z+VH/2]}
 function draw(){
@@ -1358,6 +1433,7 @@ function draw(){
   ctx.restore();
   // Nebel (Sichtlinie)
   drawFog(x0,y0,z);
+  ctx.setTransform(DPR*z,0,0,DPR*z,(VW/2-CAM.x*z)*DPR,(VH/2-CAM.y*z)*DPR);drawTransportHeli();ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.setTransform(DPR,0,0,DPR,0,0);
   drawLabels(op);
   // Bildschirmeffekte
@@ -1369,14 +1445,14 @@ function draw(){
 // Sichtnebel: wird nur bei neuem Sichtfeld (20×/s) neu gezeichnet, dazwischen mit der Kamera verschoben
 const FOGM=1.3,FOGS=1/3;let FOG={x:0,y:0,z:1,ok:false};
 function renderFog(){}
-function drawFog(x0,y0,z){const V=VISPOLY;if(!V.length)return;const R=P.car?36:22;const sh=0;
-  ctx.setTransform(DPR*z,0,0,DPR*z,(VW/2-CAM.x*z)*DPR,(VH/2-CAM.y*z)*DPR);const w=VW/z,h=VH/z;
-  const poly=()=>{ctx.moveTo(V[0],V[1]);for(let i=2;i<V.length;i+=2)ctx.lineTo(V[i],V[i+1]);ctx.closePath()};
-  ctx.fillStyle='rgba(6,8,14,.72)';ctx.beginPath();ctx.rect(x0-1,y0-1,w+2,h+2);poly();ctx.fill('evenodd');
-  // weicher Abfall zum Rand der Sichtweite
-  ctx.save();ctx.beginPath();poly();ctx.clip();const g=ctx.createRadialGradient(P.x,P.y,R*.55,P.x,P.y,R);g.addColorStop(0,'rgba(6,8,14,0)');g.addColorStop(1,'rgba(6,8,14,.72)');ctx.fillStyle=g;ctx.fillRect(P.x-R,P.y-R,R*2,R*2);ctx.restore();
-  ctx.setTransform(DPR,0,0,DPR,0,0)}
-function drawCar(c){if(c.k==='heli')return;if(c.k==='rtw'||c.k==='fw'||c.k==='sek')return drawBigCar(c);ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);const L=2.2,Wd=1.05;
+function drawFog(x0,y0,z){if(!VISPOLY.length)return;if(fogC.width!==cv.width||fogC.height!==cv.height){fogC.width=cv.width;fogC.height=cv.height}
+  const f=fctx;f.setTransform(1,0,0,1,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,fogC.width,fogC.height);f.fillStyle='rgba(6,8,14,.74)';f.fillRect(0,0,fogC.width,fogC.height);
+  f.globalCompositeOperation='destination-out';f.setTransform(DPR*z,0,0,DPR*z,(VW/2-CAM.x*z)*DPR,(VH/2-CAM.y*z)*DPR);
+  const cut=(V,ox,oy,car)=>{const R=visParams(car).R;const g=f.createRadialGradient(ox,oy,R*.55,ox,oy,R);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');f.fillStyle=g;
+    f.beginPath();f.moveTo(V[0],V[1]);for(let i=2;i<V.length;i+=2)f.lineTo(V[i],V[i+1]);f.closePath();f.fill()};
+  cut(VISPOLY,P.x,P.y,P.car);for(const p of PEERS.values())if(p.vis&&p.vis.length)cut(p.vis,p.dx,p.dy,p.car);
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fogC,0,0);ctx.setTransform(DPR,0,0,DPR,0,0)}
+function drawCar(c){if(c.k==='heli')return;if(c.k==='rtw'||c.k==='fw'||c.k==='sek'||c.sekv)return drawBigCar(c);ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);const L=2.2,Wd=1.05;
   ctx.fillStyle='#0006';ctx.fillRect(-L/2+.08,-Wd/2+.1,L,Wd);
   ctx.fillStyle='#111';for(const[x,y]of[[.62,-.55],[.62,.43],[-.75,-.55],[-.75,.43]])ctx.fillRect(x,y,.38,.12);
   const pol=c.k==='pol'||c.k==='npol';ctx.fillStyle=pol?'#e9ecef':c.col||'#888';ctx.fillRect(-L/2,-Wd/2,L,Wd);
@@ -1398,7 +1474,7 @@ function drawBigCar(c){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);const L
   if(c.k==='sek'){ctx.fillStyle='#2b3038';ctx.fillRect(-L/2+.2,-Wd/2+.15,L-.9,Wd-.3)}
   lightbar(c,L/2-.75);ctx.restore()}
 function heliSees(n){if(n.k!=='sus')return false;for(const c of CARS.values())if(c.k==='heli'&&Math.abs(c.x-n.x)<9&&Math.abs(c.y-n.y)<9)return true;return false}
-function drawHelis(){for(const c of CARS.values()){if(c.k!=='heli')continue;const t=now();
+function drawHelis(){for(const c of CARS.values()){if(c.k!=='heli'||c.tr)continue;const t=now();
   ctx.fillStyle='rgba(255,255,200,.10)';ctx.beginPath();ctx.arc(c.x+1.5,c.y+1.5,7,0,7);ctx.fill();
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(c.x+1.4,c.y+1.6,1.4,.6,c.a,0,7);ctx.fill();
   ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);ctx.fillStyle='#1d4fa8';ctx.beginPath();ctx.ellipse(.2,0,1,.5,0,0,7);ctx.fill();ctx.fillRect(-1.9,-.1,1.4,.2);ctx.fillStyle='#e9ecef';ctx.fillRect(-.2,-.5,.6,1);ctx.fillStyle='#1b2433';ctx.beginPath();ctx.ellipse(.75,0,.3,.35,0,0,7);ctx.fill();
@@ -1416,7 +1492,7 @@ function drawPerson(x,y,a,o){ctx.save();ctx.translate(x,y);ctx.scale(.62,.62);co
   ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(.05,.06,.34*s,.3*s,0,0,7);ctx.fill();
   ctx.rotate(a);
   // Waffe
-  if(!kneel&&st!=='stun'&&o.wp&&o.wp!=='none'){ctx.fillStyle='#111';const len=o.wp==='mp5'||o.wp==='rifle'?.55:o.wp==='shot'?.6:o.wp==='knife'?.25:.35;ctx.fillRect(.15,.04,len,.08);if(o.wp==='taser'){ctx.fillStyle='#f1c40f';ctx.fillRect(.15,.04,.25,.08)}if(o.wp==='knife'){ctx.fillStyle='#ccc';ctx.fillRect(.3,.05,.18,.05)}
+  if(!kneel&&st!=='stun'&&o.wp&&o.wp!=='none'){ctx.fillStyle='#111';const len=o.wp==='g36'?.62:o.wp==='mp5'||o.wp==='rifle'?.55:o.wp==='shot'?.6:o.wp==='knife'?.25:.35;ctx.fillRect(.15,.04,len,.08);if(o.wp==='taser'){ctx.fillStyle='#f1c40f';ctx.fillRect(.15,.04,.25,.08)}if(o.wp==='knife'){ctx.fillStyle='#ccc';ctx.fillRect(.3,.05,.18,.05)}
     ctx.fillStyle=o.cop?'#1e3a6e':o.body;ctx.beginPath();ctx.arc(.2,.1,.08,0,7);ctx.fill()}
   // Körper
   ctx.fillStyle=o.sek?'#16181d':o.cop?'#22407a':o.body;ctx.beginPath();ctx.ellipse(0,0,.2*s,.32*s,0,0,7);ctx.fill();
@@ -1465,7 +1541,7 @@ function drawMini(c2,W,H,big){const g=c2.getContext('2d');g.imageSmoothingEnable
   else{g.fillStyle='#14161c';g.fillRect(0,0,W,H);MINI_BUDGET=1;miniFrame();const vx0=P.x-W/2/s,vy0=P.y-H/2/s;
     for(let cy=Math.floor(vy0/MCHU);cy<=Math.floor((vy0+H/s)/MCHU);cy++)for(let cx=Math.floor(vx0/MCHU);cx<=Math.floor((vx0+W/s)/MCHU);cx++){if(cx<0||cy<0||cx*MCHU>MW||cy*MCHU>MH)continue;const im=miniChunk(cx,cy,s)||miniAny(cx,cy,s);const X=ox+cx*MCHU*s,Y=oy+cy*MCHU*s;
       if(im)g.drawImage(im,Math.floor(X),Math.floor(Y));else if(MINI)g.drawImage(MINI,cx*MCHU*MS,cy*MCHU*MS,MCHU*MS,MCHU*MS,X,Y,MCHU*s,MCHU*s)}}
-  for(const st of STATIONS){g.fillStyle=st===curStation()?'#3a7bff':'#7fa8ff';g.fillRect(ox+st.entry.x*s-4,oy+st.entry.y*s-4,8,8);if(big){g.fillStyle='#fff';g.font='12px VT323, monospace';g.fillText(st.short,ox+st.entry.x*s+6,oy+st.entry.y*s+4)}}
+  for(const st of STATIONS){g.fillStyle=st===myStation()?'#3a7bff':'#7fa8ff';g.fillRect(ox+st.entry.x*s-4,oy+st.entry.y*s-4,8,8);if(big){g.fillStyle='#fff';g.font='12px VT323, monospace';g.fillText(st.short,ox+st.entry.x*s+6,oy+st.entry.y*s+4)}}
   if(big){g.fillStyle='#ffffffaa';g.font='12px VT323, monospace';g.fillText('© OpenStreetMap-Mitwirkende',6,H-6)}
   for(const c of CARS.values()){if(c.k==='pol'){g.fillStyle='#8fb8ff';g.fillRect(ox+c.x*s-2,oy+c.y*s-2,4,4)}else if(c.k==='sus'&&c.flee){g.fillStyle='#ff3b3b';g.fillRect(ox+c.x*s-3,oy+c.y*s-3,6,6)}}
   for(const v of incList()){g.fillStyle='#ffcb3d';g.fillRect(ox+v.x*s-3,oy+v.y*s-3,6,6)}
@@ -1490,20 +1566,24 @@ const UI={dirty:true,cur:null,score:false,
     el.insertAdjacentHTML('afterbegin','<button class="x" id="px">✕</button>');$('#px').onclick=()=>this.closeAll();bindPanel(k)},
 };
 function seg(id,opts,val,dis){return`<div class="seg" id="${id}">${opts.map(([v,l])=>`<button class="btn ${String(v)===String(val)?'on':'ghost'}" data-v="${v}" ${dis?'disabled':''}>${l}</button>`).join('')}</div>`}
-function playerRows(){const L=[{id:MYID,name:ME.name,color:ME.color,ready:READY,ld:[ME.load.prim,ME.load.vest,ME.load.flash,ME.load.taser?1:0],me:1}];for(const p of PEERS.values())if(validPeer(p))L.push(p);const h=hostId();
-  return L.map(p=>`<div class="prow"><span class="pdot" style="background:${p.color}"></span><b style="color:${p.color}">${p.id===h?'★ ':''}${esc(p.name)}${p.me?' (du)':''}</b><span class="small">${p.ld?esc(PRIMS[p.ld[0]]||'')+' · '+(p.ld[1]==='heavy'?'schwere Weste':'leichte Weste')+' · '+(+p.ld[2]||0)+'× Blend':''}</span><span class="tsp"></span>${p.me?'':`<span class="small">${pingOf(p.id)??'–'} ms</span>`}<span class="${p.ready?'ok':'small'}">${p.ready?'✓ bereit':'…'}</span></div>`).join('')}
+function playerRows(){const L=[{id:MYID,name:ME.name,color:ME.color,ready:READY,ld:[ME.load.prim,ME.load.vest,ME.load.flash,ME.load.taser?1:0,ME.load.unit,ME.load.sec,ME.load.helm],me:1}];for(const p of PEERS.values())if(validPeer(p))L.push(p);const h=hostId();
+  return L.map(p=>`<div class="prow"><span class="pdot" style="background:${p.color}"></span><b style="color:${p.color}">${p.id===h?'★ ':''}${esc(p.name)}${p.me?' (du)':''}</b>${p.ld&&p.ld[4]==='sek'?'<span class="sekb">SEK</span>':''}<span class="small">${p.ld?esc(PRIMS[p.ld[0]]||'')+' · '+esc((VESTS[p.ld[1]]||VESTS.light).n.split(' (')[0])+(p.ld[6]&&p.ld[6]!=='none'?' · Helm':'')+' · '+(+p.ld[2]||0)+'× Blend':''}</span><span class="tsp"></span>${p.me?'':`<span class="small">${pingOf(p.id)??'–'} ms</span>`}<span class="${p.ready?'ok':'small'}">${p.ready?'✓ bereit':'…'}</span></div>`).join('')}
 function shiftHtml(){const host=isHost();const c=M?M.cfg:newShift().cfg;const st=M?M.st:'lobby';
   const link=location.origin+location.pathname+(ROOM_ID==='wache'?'':'?room='+ROOM_ID);
   let h=`<h2>📋 DIENSTPLAN</h2><div class="small">${st==='lobby'?'Schicht noch nicht begonnen.':st==='debrief'?'Einsatzbericht läuft.':st==='return'?'Rückkehr zur Wache.':`Schicht läuft – Einsatz ${M.n}/${c.n}: ${esc(M.mis?M.mis.title:'')}`} Schichtleiter (★) ist, wer am längsten im Dienst ist.</div>
   <div class="sec">KOLLEGEN IM RAUM „${esc(ROOM_ID.toUpperCase())}“</div>${playerRows()}
   <div class="small" style="margin:6px 0">Einladen: Link teilen <span class="link">${esc(link)}</span> (Passwort nötig)</div>
   <div class="lrow"><input id="proom" maxlength="32" placeholder="privater Raumname"><button class="btn ghost" id="pgo">RAUM WECHSELN</button></div>
+  <div class="sec">MEINE DIENSTSTELLE</div><div class="cfg"><span>Einheit</span>${seg('cu',[['streife','🚓 Streifendienst ('+esc(curStation().short)+')'],['sek','🛡 SEK Stuttgart']],ME.load.unit||'streife')}</div>
+  <div class="small" style="margin-bottom:6px">Beim SEK wirst du nur zu SEK-Lagen alarmiert (Amok, Geiselnahme, Barrikade, Hochrisiko-Festnahme), hast eigene Waffenkammer, Fahrzeuge und den Hubschrauber. Streifen übernehmen dort Absperrung und Erstmaßnahmen.</div>
   <div class="sec">EINSTELLUNGEN ${host?'':'<span class="small">(nur Schichtleiter)</span>'}</div>
-  <div class="cfg"><span>Dienststelle</span>${seg('crev',STATIONS.map((s,i)=>[i,esc(s.short)]),c.rev||0,!host||st!=='lobby')}</div>
+  <div class="cfg"><span>Dienststelle</span>${seg('crev',STATIONS.filter(s=>!s.sek).map((s,i)=>[i,esc(s.short)]),c.rev||0,!host||st!=='lobby')}</div>
   <div class="cfg"><span>Einsätze</span>${seg('cn',[[1,'1'],[2,'2'],[3,'3'],[5,'5'],[8,'8']],c.n,!host||st!=='lobby')}</div>
   <div class="cfg"><span>Schwierigkeit</span>${seg('cd',[[0,'Leicht'],[1,'Normal'],[2,'Schwer']],c.diff,!host||st!=='lobby')}</div>
   <div class="cfg"><span>Eigenbeschuss</span>${seg('cf',[[0,'Aus'],[1,'An']],c.ff,!host||st!=='lobby')}</div>
   <div class="cfg"><span>Einsatzarten</span><div class="types">${MTYPE_KEYS.map(k=>`<label><input type="checkbox" data-t="${k}" ${c.types[k]?'checked':''} ${!host||st!=='lobby'?'disabled':''}> ${esc(MTYPES[k].t)}</label>`).join('')}</div></div>
+  <div class="cfg"><span>SEK-Lagen pro Schicht</span>${seg('cs',[[0,'keine'],[1,'1'],[2,'2'],[3,'3']],c.sek|0,!host||st!=='lobby')}</div>
+  <div class="cfg"><span>SEK-Lagen</span><div class="types">${SEK_KEYS.map(k=>`<label><input type="checkbox" class="stype" data-t="${k}" ${(c.stypes||{})[k]?'checked':''} ${!host||st!=='lobby'?'disabled':''}> ${esc(MTYPES[k].t)}</label>`).join('')}</div></div>
   <div class="seg" style="margin-top:10px">`;
   if(st==='lobby'){h+=`<button class="btn ${READY?'on':'ghost'}" id="brd">${READY?'✓ BEREIT':'BEREIT MELDEN'}</button>`;if(host)h+=`<button class="btn green" id="bst">🚨 SCHICHT BEGINNEN</button>`}
   else if(host){if(st==='active'||st==='brief')h+=`<button class="btn ghost" id="bsk">EINSATZ ÜBERSPRINGEN</button>`;if(st==='return')h+=`<button class="btn" id="bdb">EINSATZBERICHT JETZT</button>`;h+=`<button class="btn red" id="bab">SCHICHT ABBRECHEN</button>`}
@@ -1517,12 +1597,16 @@ function bindPanel(k){
     document.querySelectorAll('#crev button').forEach(b=>b.onclick=()=>set(c=>c.rev=+b.dataset.v));
     document.querySelectorAll('#cd button').forEach(b=>b.onclick=()=>set(c=>c.diff=+b.dataset.v));
     document.querySelectorAll('#cf button').forEach(b=>b.onclick=()=>set(c=>c.ff=+b.dataset.v));
-    document.querySelectorAll('.types input').forEach(b=>b.onchange=()=>set(c=>{c.types[b.dataset.t]=b.checked?1:0;if(!Object.values(c.types).some(Boolean))c.types.tanke=1}));
+    document.querySelectorAll('.types input:not(.stype)').forEach(b=>b.onchange=()=>set(c=>{c.types[b.dataset.t]=b.checked?1:0;if(!Object.values(c.types).some(Boolean))c.types.tanke=1}));
+    document.querySelectorAll('.types input.stype').forEach(b=>b.onchange=()=>set(c=>{c.stypes=c.stypes||{};c.stypes[b.dataset.t]=b.checked?1:0}));
+    document.querySelectorAll('#cs button').forEach(b=>b.onclick=()=>set(c=>c.sek=+b.dataset.v));
+    document.querySelectorAll('#cu button').forEach(b=>b.onclick=()=>{switchUnit(b.dataset.v);UI.renderPanel()});
     const q=(id,f)=>{const b=$(id);if(b)b.onclick=f};
     q('#brd',()=>{READY=!READY;pushPres();UI.renderPanel()});q('#bst',()=>{hostCmd({k:'start'});UI.closeAll()});q('#bsk',()=>{hostCmd({k:'skip'});UI.closeAll()});
     q('#bab',()=>{if(confirmBtn('#bab'))hostCmd({k:'abort'})});q('#bdb',()=>hostCmd({k:'debrief'}))}
   if(k==='armory'){const L=ME.load;const upd=()=>{save();pushPres();UI.renderPanel()};
     document.querySelectorAll('#ap button').forEach(b=>b.onclick=()=>{L.prim=b.dataset.v;upd()});document.querySelectorAll('#av button').forEach(b=>b.onclick=()=>{L.vest=b.dataset.v;upd()});
+    document.querySelectorAll('#ah button').forEach(b=>b.onclick=()=>{L.helm=b.dataset.v;upd()});document.querySelectorAll('#as button').forEach(b=>b.onclick=()=>{L.sec=b.dataset.v;upd()});
     document.querySelectorAll('#ag button').forEach(b=>b.onclick=()=>{L.flash=+b.dataset.v;upd()});document.querySelectorAll('#at button').forEach(b=>b.onclick=()=>{L.taser=b.dataset.v==='1';upd()});
     $('#aeq').onclick=()=>{equip();toast('Ausgerüstet – Munition und Weste aufgefüllt.');UI.closeAll()}}
   if(k==='settings'){$('#svol').oninput=e=>{SET.vol=+e.target.value;if(MASTER)MASTER.gain.value=SET.vol;save()};
@@ -1534,12 +1618,24 @@ function bindPanel(k){
   if(k==='debrief'){const b=$('#bnew');if(b)b.onclick=()=>hostCmd({k:'lobby'})}
   if(k==='talk')bindTalk();if(k==='leit')bindLeit()}
 function confirmBtn(id){const b=$(id);if(b.dataset.c){return true}b.dataset.c=1;b.textContent='WIRKLICH ABBRECHEN?';return false}
-function armoryHtml(){const L=ME.load;return`<h2>🔫 WAFFENKAMMER</h2><div class="small">Wähle deine Ausrüstung. Die P30-Pistole hast du immer dabei.</div>
-  <div class="cfg"><span>Primärwaffe</span>${seg('ap',[['mp5','MP5'],['shot','Mehrzweckgewehr'],['none','keine']],L.prim)}</div>
-  <div class="cfg"><span>Schutzweste</span>${seg('av',[['light','Leicht (schnell)'],['heavy','Schwer (langsam)']],L.vest)}</div>
-  <div class="cfg"><span>Blendgranaten</span>${seg('ag',[[0,'0'],[1,'1'],[2,'2'],[3,'3']],L.flash)}</div>
+function armoryHtml(){const L=ME.load;const sek=isSek();
+  const opt=(o,keys)=>keys.filter(k=>sek||!(o[k]&&o[k].sek)).map(k=>[k,o[k].n]);
+  const v=VESTS[L.vest]||VESTS.light,hm=HELMS[L.helm]||HELMS.none;const prim=L.prim!=='none'?WEAP[L.prim]:null,sw=WEAP[L.sec]||WEAP.pistol;
+  const wInfo=w=>w?`${w.n}: Schaden ${w.dmg}${w.pel>1?'×'+w.pel:''} · ${w.auto?'Dauerfeuer':'Einzelfeuer'} · Magazin ${w.mag} · Reichweite ${Math.round(w.rng*2)} m`:'keine Langwaffe';
+  const prims=[['mp5','MP5'],['mp7','MP7'],['shot','Mehrzweckgewehr'],...(sek?[['g36','G36'],['g28','G28 Präzision']]:[]),['none','keine']];
+  return`<h2>${sek?'🛡 SEK-WAFFENKAMMER':'🔫 WAFFENKAMMER'}</h2><div class="small">Ausrüstung wählen und mit <b>AUSRÜSTEN</b> übernehmen.${sek?'':' Plattenträger, SEK-Helm, G36 und G28 gibt es nur beim SEK (Dienstplan → Dienststelle).'}</div>
+  <div class="sec">WAFFEN</div>
+  <div class="cfg"><span>Langwaffe</span>${seg('ap',prims,L.prim)}</div>
+  <div class="cfg"><span>Pistole</span>${seg('as',Object.entries(SECS),L.sec||'pistol')}</div>
+  <div class="small eqi">${esc(wInfo(prim))}<br>${esc(wInfo(sw))}</div>
   <div class="cfg"><span>Taser</span>${seg('at',[['1','dabei'],['0','nein']],L.taser?'1':'0')}</div>
-  <div class="small" style="margin:8px 0;line-height:1.15">MP5: Feuerstoß, gut auf mittlere Distanz. Mehrzweckgewehr: stark auf kurze Distanz, langsam. Taser: nicht tödlich, 6 m Reichweite – der Getroffene ist kurz handlungsunfähig. Blendgranaten betäuben alle in Sichtweite (auch Kollegen!).</div>
+  <div class="cfg"><span>Blendgranaten</span>${seg('ag',(sek?[0,1,2,3,4,5]:[0,1,2,3]).map(n=>[n,String(n)]),L.flash)}</div>
+  <div class="sec">SCHUTZAUSRÜSTUNG</div>
+  <div class="cfg"><span>Körperschutz</span>${seg('av',opt(VESTS,Object.keys(VESTS)),L.vest)}</div>
+  <div class="cfg"><span>Helm</span>${seg('ah',opt(HELMS,Object.keys(HELMS)),L.helm||'none')}</div>
+  <div class="eqbar"><span>Schutz</span><div class="bar ar"><div style="width:${Math.min(100,(v.arm+hm.arm)/1.4)}%"></div></div><b>${v.arm+hm.arm}</b></div>
+  <div class="eqbar"><span>Tempo</span><div class="bar st"><div style="width:${Math.round(v.spd*hm.spd*100)-4}%"></div></div><b>${Math.round(v.spd*hm.spd*100)} %</b></div>
+  <div class="small" style="margin:8px 0;line-height:1.15">Unterziehweste: leicht, schützt vor Pistolen. Überzieh- und SK4-Westen halten Langwaffen besser auf, machen aber langsamer. Helm erhöht den Schutz zusätzlich. Taser: nicht tödlich, 13 m. Blendgranaten betäuben alle in Sichtweite – auch Kollegen.</div>
   <button class="btn green" id="aeq">AUSRÜSTEN</button>`}
 function settingsHtml(){return`<h2>⚙ EINSTELLUNGEN</h2>
   <div class="cfg"><span>Lautstärke</span><input id="svol" type="range" min="0" max="1" step=".05" value="${SET.vol}"></div>
@@ -1549,7 +1645,7 @@ function settingsHtml(){return`<h2>⚙ EINSTELLUNGEN</h2>
   <b>WASD</b> laufen / fahren · <b>Maus</b> zielen · <b>Linksklick</b> schießen · <b>Shift</b> sprinten (Ausdauer, kein Schießen) · <b>C</b> schleichen an/aus (genauer)<br>
   <b>E</b> Aktion (Tür, einsteigen, festnehmen, versorgen – teils halten) · <b>F</b> „Polizei! Hände hoch!“ rufen<br>
   <b>Q</b> Tür eintreten · <b>G</b> Blendgranate · <b>R</b> nachladen · <b>H</b> Martinshorn · <b>Leertaste</b> Handbremse · <b>Mausrad / + −</b> Zoom<br><b>1</b> Sprechen · <b>2</b> Fäuste · <b>3</b> Schlagstock · <b>4</b> Handschellen · <b>5</b> Taser · <b>6</b> Pistole · <b>7</b> Langwaffe<br>
-  <b>L</b> Leitstelle · <b>T</b> Funk-Chat · <b>M</b> Karte · <b>Tab</b> Punkte · <b>Esc</b> schließen</div>
+  <b>L</b> Leitstelle · <b>J</b> Hubschrauber anfordern · <b>T</b> Funk-Chat · <b>M</b> Karte (im Hubschrauber: Klick = Absetzpunkt) · <b>Tab</b> Punkte · <b>Esc</b> schließen</div>
   <div class="small" style="margin-top:6px;line-height:1.15">Regeln wie bei Ready or Not: Erst rufen, dann handeln. Schüsse auf Personen, die sich ergeben oder unbewaffnet sind, gelten als unverhältnismäßig und kosten Punkte. Wer sich ergibt: Handschellen anlegen (E halten).</div>
   ${netSettingsHtml()}
   <div class="seg" style="margin-top:10px"><button class="btn ghost" id="slog">PROTOKOLL HERUNTERLADEN</button></div>
@@ -1586,15 +1682,16 @@ function updateHud(dt){
   hudT-=dt;if(hudT>0&&!UI.dirty)return;hudT=.25;
   const W=WEAP[P.w],a=P.ammo[P.w]||[0,0];const c=myCar();
   let h='';if(P.st==='down')h=`<div class="down">VERWUNDET – Kollegen können dich versorgen.<br>Rückkehr zur Wache in ${Math.max(0,Math.ceil(45-P.downT))} s</div>`;
+  else if(c&&c.k==='heli')h=`<div class="wname">🚁 Edelweiß 1 – ${esc(heliStatus())}</div><div class="small">${Math.round(Math.abs(c.v)*7.2)} km/h · ${HELI.ord&&HELI.ord.k==='drop'?'Ziel '+Math.round(dist(c.x,c.y,HELI.ord.x,HELI.ord.y)*2)+' m':'Ziel auf der Karte [M] anklicken'}</div>`;
   else if(c)h=`<div class="wname">${amDriver()?'🚓 Fahrer':'🚓 Beifahrer'}</div><div class="small">${Math.round(Math.abs(c.v)*7.2)} km/h ${amDriver()?`· Martinshorn ${c.sir?'AN':'aus'} [H]`:''}</div>`;
   else h=`<div class="wname">${esc(W.n)}${P.relT>0?' <span class="small">lädt…</span>':''}</div>${W.mag?`<div class="ammo">${a[0]}<span class="small"> / ${a[1]}</span></div>`:`<div class="small">${W.tool==='talk'?'Klick/E auf Person: Gespräch':W.tool==='cuffs'?'Klick halten auf Person, die sich ergeben hat':'Klick: Schlag (nicht tödlich)'}</div>`}<div class="slots">${P.slots.map((w,i)=>w?`<span class="${w===P.w?'on':''}">${i+1} ${esc(WEAP[w].n.split(' ')[0])}</span>`:'').join('')}<span>G ✸×${P.flash}</span></div>`;
-  h+=`<div class="bars"><div class="bar hp"><div style="width:${P.hp}%"></div></div><div class="bar ar"><div style="width:${P.arm}%"></div></div>${c?'':`<div class="bar st"><div style="width:${Math.round(P.stam*100)}%"></div></div>`}</div>${P.sneak&&!c?'<div class="small">🤫 schleichen</div>':''}`;
+  h+=`<div class="bars"><div class="bar hp"><div style="width:${P.hp}%"></div></div><div class="bar ar"><div style="width:${Math.round(P.arm/(P.armMax||100)*100)}%"></div></div>${c?'':`<div class="bar st"><div style="width:${Math.round(P.stam*100)}%"></div></div>`}</div>${P.sneak&&!c?'<div class="small">🤫 schleichen</div>':''}`;
   $('#hud').innerHTML=h;
   // Einsatz
   let o='';if(!M||M.st==='lobby')o=`<b>DIENSTBEGINN</b><div class="small">Dienstplan im Besprechungsraum (oder 📋 oben) · Ausrüstung in der Waffenkammer</div>`;
   else if(M.st==='debrief')o=`<b>EINSATZBERICHT</b>`;
   else if(M.mis){const op=objPos();const cnt=misCounts();o=`<b>${M.st==='return'?'ZURÜCK ZUR WACHE':`EINSATZ ${M.n}/${M.cfg.n}`}</b><div class="mt">${esc(M.mis.title)}</div><div class="small">${esc(M.mis.addr||'')}${op?' · '+Math.round(dist(P.x,P.y,op.x,op.y)*2)+' m':''}</div>`;
-    if(M.st!=='return'){const parts=[];if(cnt.sus)parts.push(`Täter ${cnt.susDone}/${cnt.sus}`);if(cnt.hos)parts.push(`Geiseln ${cnt.hosDone}/${cnt.hos}`);if(cnt.civ)parts.push(`Zivilisten ${cnt.civDone}/${cnt.civ}`);if(M.mis.car&&!cnt.sus)parts.push('Fahrzeug stoppen');o+=`<div class="small">${parts.join(' · ')}</div>`;if(M.st==='clear')o+=`<div class="ok">✓ Lage bereinigt</div>`}}
+    if(M.st!=='return'){const parts=[];if(cnt.sus)parts.push(`Täter ${cnt.susDone}/${cnt.sus}`);if(cnt.hos)parts.push(`Geiseln ${cnt.hosDone}/${cnt.hos}`);if(cnt.civ)parts.push(`Zivilisten ${cnt.civDone}/${cnt.civ}`);if(M.mis.car&&!cnt.sus)parts.push('Fahrzeug stoppen');o+=`<div class="small">${parts.join(' · ')}</div>`;if(M.st==='clear')o+=`<div class="ok">✓ Lage bereinigt</div>`;const sr=sekRole();if(sr&&M.st!=='clear')o+=`<div class="small" style="color:#ff8a7a">${esc(sr)}</div>`}}
   if(NAV)o+=`<div class="small" style="color:#3cc8ff">🧭 Navi: ${esc(NAV.label)} · ${Math.round(dist(P.x,P.y,NAV.x,NAV.y)*2)} m</div>`;
   const mc=myCall();if(mc&&(!M||!M.mis||M.st==='lobby')){o=`<b class="pr${mc.p}">AUFTRAG P${mc.p}</b><div class="mt">${esc(mc.title)}</div><div class="small">${esc(mc.addr)} · ${Math.round(dist(P.x,P.y,mc.x,mc.y)*2)} m</div>`+o}
   {const open=callsList().filter(c=>c.st!=='erledigt'&&c.typ!=='einsatz').length;if(open)o+=`<div class="small">📟 Leitstelle: ${open} offene Einsätze [L]</div>`}
@@ -1806,7 +1903,7 @@ function dispTick(dt){DISP_T-=dt;FIRE_T-=dt;if(FIRE_T<=0){FIRE_T=240+Math.random
   // Nebeneinsätze & Schicht-Einsatz in die Liste übernehmen
   for(const[id,inc]of INCS)if(!NEBEN_SEEN.has(id)){NEBEN_SEEN.add(id);callAdd('neben',inc.x,inc.y,{ref:id,title:inc.t,p:3})}
   if(M&&M.mis&&(M.st==='active'||M.st==='brief')&&!CALLS.some(c=>c.ref===M.mis.id)){const D=MTYPES[M.mis.type]||{};const pr=['bank','geisel','tanke','flucht'].includes(M.mis.type)?1:M.mis.type==='dieb'?3:2;
-    const c=callAdd('einsatz',M.mis.x,M.mis.y,{ref:M.mis.id,title:M.mis.title,p:pr,players:copList().map(c=>c.id)});c.addr=M.mis.addr;if(M.mis.type==='flucht')c.need.heli=1;if((M.mis.type==='bank'||M.mis.type==='geisel')&&M.cfg.diff===2)c.need.sek=1}
+    const c=callAdd('einsatz',M.mis.x,M.mis.y,{ref:M.mis.id,title:M.mis.title,p:pr,players:copList().map(c=>c.id)});c.addr=M.mis.addr;if(M.mis.type==='flucht')c.need.heli=1;if((M.mis.type==='bank'||M.mis.type==='geisel')&&M.cfg.diff===2)c.need.sek=1;if(M.mis.sek){c.p=1;c.need.npol=2;c.need.rtw=1;if(!sekPlayers())c.need.sek=1;if(M.mis.type==='amok')c.need.heli=1}}
   for(const c of CALLS){if(c.st==='erledigt')continue;
     // Abschluss prüfen
     if(c.typ==='neben'&&!INCS.has(c.ref))callDone(c);
@@ -1890,9 +1987,10 @@ function leitHtml(){const L=callsList().filter(c=>c.st!=='erledigt').sort((a,b)=
     ${c.p===1&&c.st!=='erledigt'?`<button class="btn ghost" data-req="${c.id}" data-u="sek">SEK</button><button class="btn ghost" data-req="${c.id}" data-u="heli">Hubschrauber</button>`:''}
     ${c.st!=='erledigt'?`<button class="btn ghost" data-req="${c.id}" data-u="rtw">RTW</button><button class="btn ghost" data-req="${c.id}" data-u="npol">Verstärkung</button>`:''}</div>`;
   return`<h2>📟 LEITSTELLE</h2><div class="small">Offene Einsätze nach Priorität (P1 = höchste). Übernimm einen Einsatz – der rote Pfeil führt dich hin. NPC-Streifen, Rettungsdienst und Feuerwehr werden automatisch alarmiert.</div>
+  <div class="lrow" style="margin:6px 0"><button class="btn" id="lheli">🚁 HUBSCHRAUBER ZU MIR [J]</button><span class="small">Edelweiß 1: ${esc(heliStatus())}</span></div>
   <div class="sec">OFFEN (${L.length})</div>${L.map(row).join('')||'<div class="small">Keine offenen Einsätze.</div>'}
   <div class="sec">ZULETZT ERLEDIGT</div>${done.map(c=>`<div class="prow small">✓ ${esc(c.title)} · ${esc(c.addr)}</div>`).join('')||'<div class="small">–</div>'}`}
-function bindLeit(){document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{toHost({t:'take',c:b.dataset.take});toast('Einsatz übernommen – folge dem Pfeil.');setTimeout(()=>UI.renderPanel(),400)});
+function bindLeit(){{const b=$('#lheli');if(b)b.onclick=()=>{heliRequest();UI.closeAll()}}document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{toHost({t:'take',c:b.dataset.take});toast('Einsatz übernommen – folge dem Pfeil.');setTimeout(()=>UI.renderPanel(),400)});
   document.querySelectorAll('[data-req]').forEach(b=>b.onclick=()=>{toHost({t:'req',c:b.dataset.req,u:b.dataset.u});toast('Angefordert.')})}
 function hostTake(d){const c=CALLS.find(c=>c.id===d.c);if(!c||c.st==='erledigt')return;for(const o of CALLS)if(o.players)o.players=o.players.filter(id=>id!==d.by||o.typ==='einsatz');if(!c.players.includes(d.by))c.players.push(d.by);if(c.st==='offen')c.st='disponiert';hostRadio(`Leitstelle: Verstanden, ${nameOf(d.by)} übernimmt ${c.title}, ${c.addr}.`,'radio');WS_FORCE=true}
 function hostReq(d){const c=CALLS.find(c=>c.id===d.c);if(!c||!UNIT_CAP[d.u])return;c.need[d.u]=(c.need[d.u]||0)+1;hostRadio(`Leitstelle: ${d.u==='sek'?'SEK':d.u==='heli'?'Polizeihubschrauber':d.u==='rtw'?'Rettungswagen':'Verstärkung'} für ${c.addr} angefordert.`,'radio');DISP_T=0;WS_FORCE=true}
@@ -1947,8 +2045,12 @@ function drawBigMap(){const c=$('#bmc');const W=Math.round(c.clientWidth*DPR),H=
   // Einsätze, Einheiten, Navigation, Spieler
   for(const c2 of callsList()){if(c2.st==='erledigt')continue;const[x,y]=S2(c2.x,c2.y);g.strokeStyle=c2.p===1?'#ff3b3b':c2.p===2?'#ff9f1a':'#ffd84d';g.lineWidth=2.5*DPR;g.strokeRect(x-7*DPR,y-7*DPR,14*DPR,14*DPR);g.fillStyle=g.strokeStyle;g.font=`${Math.round(11*DPR)}px VT323, monospace`;g.fillText('P'+c2.p,x,y)}
   for(const car of CARS.values()){const col=car.k==='pol'?'#8fb8ff':car.k==='npol'?'#8fb8ff':car.k==='rtw'?'#ffffff':car.k==='fw'?'#ff4b3b':car.k==='sek'?'#222':car.k==='heli'?'#33e0ff':car.k==='sus'&&car.flee?'#ff3b3b':null;if(!col)continue;const[x,y]=S2(car.x,car.y);g.fillStyle=col;g.fillRect(x-3*DPR,y-3*DPR,6*DPR,6*DPR)}
-  for(const st of STATIONS){const[x,y]=S2(st.entry.x,st.entry.y);g.fillStyle=st===curStation()?'#3a7bff':'#7fa8ff';g.fillRect(x-5*DPR,y-5*DPR,10*DPR,10*DPR);g.fillStyle='#fff';g.font=`${Math.round(12*DPR)}px VT323, monospace`;g.fillText(st.short,x,y-12*DPR)}
+  for(const st of STATIONS){const[x,y]=S2(st.entry.x,st.entry.y);g.fillStyle=st===myStation()?'#3a7bff':'#7fa8ff';g.fillRect(x-5*DPR,y-5*DPR,10*DPR,10*DPR);g.fillStyle='#fff';g.font=`${Math.round(12*DPR)}px VT323, monospace`;g.fillText(st.short,x,y-12*DPR)}
   drawNavMini(g,-vx0*k,-vy0*k,k,3*DPR);
+  {const h=heliCar();if(h){const[x,y]=S2(h.x,h.y);g.font=`${16*DPR}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('🚁',x,y);g.textBaseline='alphabetic';
+    const o=HELI.ord;if(o&&o.k!=='base'){const[a,b]=S2(o.x,o.y);g.strokeStyle='#3cc8ff';g.lineWidth=2*DPR;g.setLineDash([6*DPR,5*DPR]);g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke();g.setLineDash([]);g.beginPath();g.arc(a,b,7*DPR,0,7);g.stroke()}}
+    if(M&&M.mis&&M.mis.stg&&M.st!=='clear'){const[x2,y2]=S2(M.mis.stg.x,M.mis.stg.y);g.fillStyle='#e8c03a';g.font=`bold ${12*DPR}px sans-serif`;g.textAlign='center';g.fillText('BR',x2,y2+4*DPR)}
+    if(inHeli()){g.fillStyle='#3cc8ff';g.font=`bold ${15*DPR}px sans-serif`;g.textAlign='center';g.fillText('🚁 Klick auf die Karte = Absetzpunkt für den Hubschrauber',g.canvas.width/2,46*DPR)}}
   for(const p of PEERS.values()){if(!p.seen||!validPeer(p))continue;const[x,y]=S2(p.dx,p.dy);g.fillStyle=p.color;g.beginPath();g.arc(x,y,5*DPR,0,7);g.fill();g.fillStyle='#fff';g.fillText(p.name,x,y-12*DPR)}
   const[mx,my]=S2(P.x,P.y);g.fillStyle='#fff';g.beginPath();g.arc(mx,my,6*DPR,0,7);g.fill();g.strokeStyle=ME.color;g.lineWidth=2*DPR;g.stroke();g.beginPath();g.moveTo(mx,my);g.lineTo(mx+Math.cos(P.a)*16*DPR,my+Math.sin(P.a)*16*DPR);g.stroke();
   $('#mscale').textContent=`${Math.round(100/MAPVW.s*2)} m`}
@@ -1958,7 +2060,7 @@ function drawBigMap(){const c=$('#bmc');const W=Math.round(c.clientWidth*DPR),H=
   c.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
     if(pts.size===1){MAPVW.cx-=dx/MAPVW.s;MAPVW.cy-=dy/MAPVW.s;if(Math.abs(dx)+Math.abs(dy)>2)MAPVW.moved=true}
     p.x=e.clientX;p.y=e.clientY;if(pts.size===2){const[a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0){const r=c.getBoundingClientRect();mapZoom(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top)}pinch=d;MAPVW.moved=true}});
-  const up=e=>{const was=pts.size;pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(was===1&&!MAPVW.moved&&e.type==='pointerup'){const r=c.getBoundingClientRect();const w=mapToWorld(e.clientX-r.left,e.clientY-r.top);setNav(w.x,w.y,streetName(w.x,w.y))}};
+  const up=e=>{const was=pts.size;pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(was===1&&!MAPVW.moved&&e.type==='pointerup'){const r=c.getBoundingClientRect();const w=mapToWorld(e.clientX-r.left,e.clientY-r.top);if(heliTarget(w.x,w.y))return;setNav(w.x,w.y,streetName(w.x,w.y))}};
   c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   $('#mzin').onclick=()=>mapZoom(1.5);$('#mzout').onclick=()=>mapZoom(1/1.5);$('#mme').onclick=()=>{MAPVW.cx=P.x;MAPVW.cy=P.y};$('#mclr').onclick=()=>{clearNav();toast('Navi beendet',1200)};$('#mx').onclick=closeMap;
   const inp=$('#msearch'),res=$('#mres');let hits=[];
@@ -1969,6 +2071,85 @@ function drawBigMap(){const c=$('#bmc');const W=Math.round(c.clientWidth*DPR),H=
 })();
 // Zoom-Knöpfe für die Spielansicht (Touch & Maus)
 $('#gzin').onclick=()=>{CAM.zm=clamp(CAM.zm*1.2,.45,3)};$('#gzout').onclick=()=>{CAM.zm=clamp(CAM.zm/1.2,.45,3)};
+/* ===================== SEK-DIENSTSTELLE & TRANSPORTHUBSCHRAUBER =====================
+   Das SEK ist eine eigene Dienststelle mit Waffenkammer, Fahrzeugen und Hubschrauber-Landeplatz.
+   Der Hubschrauber („Edelweiß 1“) fliegt Spieler zu einem frei gewählten Absetzpunkt (Karte) und
+   holt auf Anforderung [J] Spieler überall in der Stadt ab. Der Host simuliert ihn. */
+let SEKST=null,REV_N=0;
+const HELI={st:'base',alt:0,v:0,ord:null,wait:0,dropT:null,pad:null};
+const HST=['base','fly','land','ground','hover'];
+function seededRnd(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function padFree(x,y,r){if(!inMap(x,y)||buildingAt(x,y)||circleHits(x,y,r))return false;const ne=nearestEdge(x,y,e=>e.car,r+3);return!ne||ne.d>r+1}
+// SEK-Wache deterministisch wählen (alle Clients gleich): Bürogebäude mit Platz für einen Landeplatz
+function initSekBase(){REV_N=STATIONS.length;const ref=STATIONS[0].entry;let best=null;
+  for(const b of BLDS){if(!b||!b.entry||b.hof||!['office','hotel'].includes(b.kind))continue;const A=b.w*b.h;if(A<140||A>900)continue;
+    const d=dist(b.entry.x,b.entry.y,ref.x,ref.y);if(d<110||d>260)continue;const sc=Math.abs(d-170);if(best&&sc>=best.sc)continue;
+    let pad=null;for(let r=6;r<=16&&!pad;r+=2)for(let k=0;k<12&&!pad;k++){const a=k/12*6.2832;const x=b.entry.x+Math.cos(a)*r,y=b.entry.y+Math.sin(a)*r;if(padFree(x,y,2.6))pad={x,y}}
+    if(pad)best={b,pad,sc}}
+  if(!best){plog('[sek] keine SEK-Wache gefunden');return}
+  const b=best.b;b.kind='station';b.name='SEK Stuttgart';b.sek=1;for(const D of DOORS)if(D.b===b.id){D.locked=false;D.lk0=false}
+  const rnd=seededRnd(4711);const spawn=freeFloor(b,rnd),board=freeFloor(b,rnd),armory=freeFloor(b,rnd);
+  const cars=[];for(let r=3;r<=14&&cars.length<3;r+=1)for(let k=0;k<16&&cars.length<3;k++){const a=k/16*6.2832;const x=b.entry.x+Math.cos(a)*r,y=b.entry.y+Math.sin(a)*r;
+    if(!inMap(x,y)||buildingAt(x,y)||circleHits(x,y,1.35)||dist(x,y,best.pad.x,best.pad.y)<4.5||cars.some(c=>dist(c.x,c.y,x,y)<3))continue;cars.push({x,y,a:0})}
+  const st={name:'SEK Stuttgart (Spezialeinsatzkommando)',short:'SEK',sek:1,b,spawn,entry:{x:b.entry.x,y:b.entry.y},cars,idx:STATIONS.length,pad:best.pad};
+  STATIONS.push(st);SEKST=st;HELI.pad=best.pad;
+  OBJS.push({k:'armory',x:armory.x,y:armory.y,r:1.2,label:'SEK-Waffenkammer: Ausrüstung wählen',st:st.idx});
+  OBJS.push({k:'board',x:board.x,y:board.y,r:1.2,label:'Dienstplan: Schicht & Lobby',st:st.idx});
+  const h=mkCar('th','heli',best.pad.x,best.pad.y,0,'#2a2f38');h.tr=1;
+  plog('[sek]',addrOf(b),'Landeplatz',Math.round(best.pad.x),Math.round(best.pad.y))}
+function myStation(){return isSek()&&SEKST?SEKST:curStation()}
+function stationOf(id){return unitOf(id)==='sek'&&SEKST?SEKST:curStation()}
+// Dienststelle wechseln (Revier ↔ SEK)
+function switchUnit(u){if(!ME||ME.load.unit===u)return;ME.load.unit=u;equip();save();pushPres();if(P.car&&P.car.id==='th')return;
+  P.car=null;const st=myStation();const q=freeSpot(st.spawn.x,st.spawn.y);P.x=q.x;P.y=q.y;P.vx=P.vy=0;CAM.x=P.x;CAM.y=P.y;
+  addRadio(u==='sek'?'Du bist jetzt beim SEK Stuttgart – Ausrüstung in der SEK-Waffenkammer, Hubschrauber am Landeplatz.':`Zurück im Streifendienst: ${curStation().name}.`,'sys')}
+/* ---- Hubschrauber: Host ---- */
+function heliCar(){return CARS.get('th')}
+function heliOcc(){return carOccupants('th').filter(Boolean).length}
+function findLZ(x,y,r0){for(let r=r0||0;r<=12;r+=1.5)for(let k=0;k<(r?12:1);k++){const a=k/12*6.2832;const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(padFree(px,py,2.2))return{x:px,y:py}}return null}
+function heliGo(k,x,y,by){x=clamp(x,2,MW-2);y=clamp(y,2,MH-2);HELI.ord={k,x,y,by,lz:k==='base'?{x:HELI.pad.x,y:HELI.pad.y}:findLZ(x,y,k==='pick'?3.5:0)};HELI.st='fly';HELI.dropT=null;WS_FORCE=true}
+function hostHeli(d,from){const c=heliCar();if(!c||!HELI.pad)return;const x=+d.x,y=+d.y;
+  if(d.op==='go'){if(!Number.isFinite(x)||!Number.isFinite(y))return;heliGo('drop',x,y,from);hostRadio(`Edelweiß 1: Verstanden, Flug nach ${streetName(x,y)}${HELI.ord.lz?' – Landung':' – Abseilen'}.`,'radio')}
+  else if(d.op==='pick'){if(!Number.isFinite(x)||!Number.isFinite(y))return;if(HELI.ord&&HELI.ord.k==='drop'&&heliOcc()){sendTo(from,'Edelweiß 1: Wir sind belegt, kommen danach.');return}
+    heliGo('pick',x,y,from);hostRadio(`Edelweiß 1: Abholung ${streetName(x,y)}, Ankunft in ca. ${Math.max(10,Math.round(dist(c.x,c.y,x,y)/22+12))} s.`,'radio')}
+  else if(d.op==='base'){heliGo('base',HELI.pad.x,HELI.pad.y,from);hostRadio('Edelweiß 1: Rückflug zum Landeplatz.','radio')}}
+function sendTo(id,txt){if(id===MYID)addRadio(txt,'radio');else hostRadio(txt,'radio')}
+function heliTick(dt){const c=heliCar();if(!c||!HELI.pad)return;const H=HELI;
+  if(H.st==='fly'){const o=H.ord;const t=o.lz||o;H.alt=Math.min(1,H.alt+dt*.45);
+    if(H.alt>.6){const dx=t.x-c.x,dy=t.y-c.y,d=Math.hypot(dx,dy);const acc=5,vmax=28;const want=Math.min(vmax,Math.sqrt(2*acc*Math.max(0,d-.3)));H.v+=clamp(want-H.v,-acc*1.6*dt,acc*dt);
+      if(d>2)c.a+=angDiff(c.a,Math.atan2(dy,dx))*Math.min(1,dt*1.2);const step=Math.min(d,Math.max(0,H.v)*dt);if(d>0){c.x+=dx/d*step;c.y+=dy/d*step}c.v=H.v;
+      if(d<.5&&H.v<1.5){H.v=0;c.v=0;if(o.lz){H.st='land'}else{H.st='hover';H.dropT=o.k==='drop'?2:null}H.wait=o.k==='pick'?90:o.k==='drop'?25:0}}}
+  else if(H.st==='land'){H.alt=Math.max(0,H.alt-dt*.4);if(H.alt<=0){if(H.ord&&H.ord.k==='base'){H.st='base';H.ord=null}else{H.st='ground';if(H.ord&&H.ord.k==='drop')H.dropT=1.5;if(H.ord&&H.ord.k==='pick')hostRadio('Edelweiß 1: Gelandet, bereit zur Aufnahme. Ziel nach dem Einsteigen auf der Karte [M] wählen.','radio')}}}
+  else if(H.st==='ground'||H.st==='hover'){if(H.dropT!=null){H.dropT-=dt;if(H.dropT<=0){H.dropT=null;heliDropAll(c);hostRadio(H.st==='hover'?'Edelweiß 1: Kräfte abgeseilt.':'Edelweiß 1: Kräfte abgesetzt.','radio')}}
+    H.wait-=dt;if(H.wait<=0&&!heliOcc()&&H.dropT==null){heliGo('base',H.pad.x,H.pad.y);}}
+  c.tx=c.x;c.ty=c.y;c.ta=c.a}
+function heliDropAll(c){const m={t:'hx',x:Math.round(c.x*100),y:Math.round(c.y*100),r:HELI.st==='hover'?1:0};m.by='host';if(ROOM)ROOM.ev(m);onEvent(MYID,m,true)}
+function heliRow(){const c=heliCar();if(!c)return null;const o=HELI.ord;return[HST.indexOf(HELI.st),Math.round(HELI.alt*100),Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),o?Math.round(o.x*10):-1,o?Math.round(o.y*10):-1,o?['drop','pick','base'].indexOf(o.k):-1]}
+function onHeliRow(r){const c=heliCar();if(!c||!Array.isArray(r))return;HELI.st=HST[r[0]]||'base';HELI.alt=r[1]/100;c.tx=r[2]/10;c.ty=r[3]/10;c.ta=r[4]/100;c.v=r[5]/10;c.lastT=now();
+  HELI.ord=r[6]>=0?{x:r[6]/10,y:r[7]/10,k:['drop','pick','base'][r[8]]}:null}
+/* ---- Hubschrauber: Client ---- */
+function inHeli(){return!!(P.car&&P.car.id==='th')}
+function heliCanExit(){return(HELI.st==='ground'||HELI.st==='base')&&HELI.alt<.2||HELI.st==='hover'}
+function heliExit(rope){const c=heliCar();if(!c)return;const seat=P.car?P.car.seat:1;const a=c.a+Math.PI/2+seat*1.05;const r=rope?1.2+seat*.25:2.4;
+  const q=freeSpot(c.x+Math.cos(a)*r,c.y+Math.sin(a)*r,.3);P.car=null;P.x=q.x;P.y=q.y;P.vx=P.vy=0;P.a=c.a;if(rope)addFx({k:'dust',x:P.x,y:P.y,dur:500});SND.door(P.x,P.y,false)}
+function heliTarget(x,y){if(!inHeli())return false;toHost({t:'hc',op:'go',x:Math.round(x*10)/10,y:Math.round(y*10)/10});toast('🚁 Ziel an den Piloten übermittelt');return true}
+function heliRequest(){if(inHeli()){toast('Du sitzt schon im Hubschrauber – Ziel auf der Karte [M] wählen');return}if(!heliCar()){toast('Kein Hubschrauber verfügbar');return}
+  toHost({t:'hc',op:'pick',x:Math.round(P.x*10)/10,y:Math.round(P.y*10)/10});toast('🚁 Hubschrauber zur Abholung angefordert')}
+function heliStatus(){const H=HELI;const o=H.ord;return H.st==='base'?'am Landeplatz':H.st==='fly'?(o&&o.k==='base'?'Rückflug':o&&o.k==='pick'?'unterwegs zur Abholung':'im Flug zum Ziel'):H.st==='land'?'landet':H.st==='hover'?'schwebt (abseilen)':'gelandet'}
+// Zeichnen (nach dem Nebel, der Hubschrauber ist immer sichtbar)
+function drawTransportHeli(){const c=heliCar();if(!c)return;const alt=HELI.alt,t=now(),s=1+alt*.35;
+  ctx.fillStyle=`rgba(0,0,0,${.32-alt*.12})`;ctx.beginPath();ctx.ellipse(c.x+alt*3.2,c.y+alt*3.6,2.1,.9,c.a,0,7);ctx.fill();
+  if(HELI.st==='hover'){ctx.strokeStyle='rgba(30,30,30,.6)';ctx.lineWidth=.05;ctx.beginPath();ctx.moveTo(c.x-.4,c.y);ctx.lineTo(c.x-.4+alt*.2,c.y+.3);ctx.moveTo(c.x+.4,c.y);ctx.lineTo(c.x+.4,c.y+.3);ctx.stroke()}
+  ctx.save();ctx.translate(c.x,c.y);ctx.scale(s,s);ctx.rotate(c.a);
+  ctx.fillStyle='#2a2f38';ctx.beginPath();ctx.ellipse(.15,0,1.5,.72,0,0,7);ctx.fill();ctx.fillRect(-3,-.13,1.8,.26);ctx.fillRect(-3.1,-.5,.35,1);
+  ctx.fillStyle='#e8c03a';ctx.fillRect(-.6,-.73,.9,.12);ctx.fillRect(-.6,.61,.9,.12);ctx.fillStyle='#16324a';ctx.beginPath();ctx.ellipse(1.05,0,.45,.5,0,0,7);ctx.fill();
+  ctx.fillStyle='#eee';ctx.font='bold .38px sans-serif';ctx.textAlign='center';ctx.save();ctx.rotate(Math.PI/2);ctx.fillText('POLIZEI',0,.3);ctx.restore();
+  const spin=HELI.st==='base'&&!HELI.ord?0:t/35;ctx.rotate(spin);ctx.strokeStyle=spin?'rgba(25,25,25,.45)':'rgba(25,25,25,.85)';ctx.lineWidth=.14;ctx.beginPath();for(let k=0;k<4;k++){const a=k*Math.PI/2;ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*2.7,Math.sin(a)*2.7)}ctx.stroke();
+  if(spin){ctx.strokeStyle='rgba(40,40,40,.12)';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,0,2.4,0,7);ctx.stroke()}ctx.restore();
+  // Landeplatz-Markierung
+  const p=HELI.pad;if(p){ctx.strokeStyle='rgba(240,240,240,.5)';ctx.lineWidth=.12;ctx.beginPath();ctx.arc(p.x,p.y,2.4,0,7);ctx.stroke();ctx.fillStyle='rgba(240,240,240,.5)';ctx.font='bold 1.6px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';if(dist(c.x,c.y,p.x,p.y)>2.5)ctx.fillText('H',p.x,p.y);ctx.textBaseline='alphabetic'}
+  // Ziel
+  const o=HELI.ord;if(o&&inHeli()){ctx.strokeStyle='#3cc8ff';ctx.lineWidth=.12;ctx.setLineDash([.5,.4]);ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(o.x,o.y);ctx.stroke();ctx.setLineDash([])}}
 /* ===================== START & SPIELSCHLEIFE ===================== */
 let GAME_ON=false;
 cv.addEventListener('mousemove',e=>{MOUSE.x=e.clientX;MOUSE.y=e.clientY;MOUSE.in=true});
@@ -1995,7 +2176,7 @@ function startScreen(){load();const s=$('#start');
     ME={name,color:col,load:ME&&ME.load?ME.load:defaultLoad()};save();s.hidden=true;startGame()};
   $('#sgo').onclick=go;['sname','spw'].forEach(id=>$('#'+id).addEventListener('keydown',e=>{if(e.key==='Enter')go()}));
   applyTouch()}
-function startGame(){if(!MAP_READY)return;if(SET.q!=null&&SET.q!=='auto')setQuality(+SET.q);GAME_ON=true;P.spawnedAt=now();audioInit();equip();const ST=curStation();const sp=freeSpot(ST.spawn.x+(Math.random()-.5)*2,ST.spawn.y+(Math.random()-.5)*2);P.x=sp.x;P.y=sp.y;P.a=-Math.PI/2;CAM.x=P.x;CAM.y=P.y;
+function startGame(){if(!MAP_READY)return;if(SET.q!=null&&SET.q!=='auto')setQuality(+SET.q);GAME_ON=true;P.spawnedAt=now();audioInit();equip();const ST=myStation();const sp=freeSpot(ST.spawn.x+(Math.random()-.5)*2,ST.spawn.y+(Math.random()-.5)*2);P.x=sp.x;P.y=sp.y;P.a=-Math.PI/2;CAM.x=P.x;CAM.y=P.y;
   MYJT=Date.now();initRoom();addRadio(`Leitstelle: Guten Morgen, ${ME.name}. Dienstplan hängt im Besprechungsraum, Ausrüstung gibt’s in der Waffenkammer.`,'radio');plog('[start]',ME.name,'v'+VERSION)}
 let LT=now(),VIST=0,MINIT=0,FEMA=16,QT=0,QUP=0;
 function autoQuality(ms,dt){FEMA=FEMA*.95+ms*.05;if(SET.q!=null&&SET.q!=='auto')return;QT+=dt;if(QT<3)return;QT=0;
@@ -2017,7 +2198,7 @@ function loop(){const t=now();let dt=(t-LT)/1000;LT=t;if(GAME_ON&&!document.hidd
   requestAnimationFrame(loop)}
 startScreen();requestAnimationFrame(loop);
 $('#sgo').disabled=true;$('#sgo').textContent='⏳ KARTE LÄDT …';
-loadCity().then(()=>{initPoliceCars();initTraffic();buildFeatureGrid();setTimeout(buildMini,50);$('#sgo').disabled=false;$('#sgo').textContent='🚓 DIENST ANTRETEN';window.__ppReady=true})
+loadCity().then(()=>{initSekBase();initPoliceCars();initTraffic();buildFeatureGrid();setTimeout(buildMini,50);$('#sgo').disabled=false;$('#sgo').textContent='🚓 DIENST ANTRETEN';window.__ppReady=true})
   .catch(e=>{console.error(e);$('#sgo').textContent='Karte konnte nicht geladen werden';toast('Fehler beim Laden der Karte: '+e.message,10000)});
 </script>
 </body>

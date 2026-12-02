@@ -83,3 +83,7 @@ body.touchui #hud{bottom:8px;right:auto;left:50%;transform:translateX(-50%);min-
 body.touchui #hud .ammo{font-size:24px}body.touchui #radio{bottom:auto;top:200px;width:min(360px,50vw)}body.touchui #rlog .r{font-size:15px}
 body.touchui #prompt{bottom:auto;top:46px}
 @media (max-height:500px){#mini{width:120px;height:92px}#obj{font-size:16px}#obj .mt{font-size:18px}}
+
+.sekb{background:#1d2026;color:#e8c03a;border:1px solid #e8c03a;font-size:12px;padding:0 4px;margin:0 6px}
+.eqbar{display:flex;align-items:center;gap:8px;margin:3px 0}.eqbar span{width:70px;font-size:13px;color:#aab}.eqbar .bar{flex:1;height:8px}.eqbar b{width:50px;text-align:right}
+.eqi{margin:2px 0 6px;color:#9cc8ff}

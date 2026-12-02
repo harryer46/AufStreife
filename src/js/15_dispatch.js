@@ -46,7 +46,7 @@ function dispTick(dt){DISP_T-=dt;FIRE_T-=dt;if(FIRE_T<=0){FIRE_T=240+Math.random
   // Nebeneinsätze & Schicht-Einsatz in die Liste übernehmen
   for(const[id,inc]of INCS)if(!NEBEN_SEEN.has(id)){NEBEN_SEEN.add(id);callAdd('neben',inc.x,inc.y,{ref:id,title:inc.t,p:3})}
   if(M&&M.mis&&(M.st==='active'||M.st==='brief')&&!CALLS.some(c=>c.ref===M.mis.id)){const D=MTYPES[M.mis.type]||{};const pr=['bank','geisel','tanke','flucht'].includes(M.mis.type)?1:M.mis.type==='dieb'?3:2;
-    const c=callAdd('einsatz',M.mis.x,M.mis.y,{ref:M.mis.id,title:M.mis.title,p:pr,players:copList().map(c=>c.id)});c.addr=M.mis.addr;if(M.mis.type==='flucht')c.need.heli=1;if((M.mis.type==='bank'||M.mis.type==='geisel')&&M.cfg.diff===2)c.need.sek=1}
+    const c=callAdd('einsatz',M.mis.x,M.mis.y,{ref:M.mis.id,title:M.mis.title,p:pr,players:copList().map(c=>c.id)});c.addr=M.mis.addr;if(M.mis.type==='flucht')c.need.heli=1;if((M.mis.type==='bank'||M.mis.type==='geisel')&&M.cfg.diff===2)c.need.sek=1;if(M.mis.sek){c.p=1;c.need.npol=2;c.need.rtw=1;if(!sekPlayers())c.need.sek=1;if(M.mis.type==='amok')c.need.heli=1}}
   for(const c of CALLS){if(c.st==='erledigt')continue;
     // Abschluss prüfen
     if(c.typ==='neben'&&!INCS.has(c.ref))callDone(c);
@@ -130,9 +130,10 @@ function leitHtml(){const L=callsList().filter(c=>c.st!=='erledigt').sort((a,b)=
     ${c.p===1&&c.st!=='erledigt'?`<button class="btn ghost" data-req="${c.id}" data-u="sek">SEK</button><button class="btn ghost" data-req="${c.id}" data-u="heli">Hubschrauber</button>`:''}
     ${c.st!=='erledigt'?`<button class="btn ghost" data-req="${c.id}" data-u="rtw">RTW</button><button class="btn ghost" data-req="${c.id}" data-u="npol">Verstärkung</button>`:''}</div>`;
   return`<h2>📟 LEITSTELLE</h2><div class="small">Offene Einsätze nach Priorität (P1 = höchste). Übernimm einen Einsatz – der rote Pfeil führt dich hin. NPC-Streifen, Rettungsdienst und Feuerwehr werden automatisch alarmiert.</div>
+  <div class="lrow" style="margin:6px 0"><button class="btn" id="lheli">🚁 HUBSCHRAUBER ZU MIR [J]</button><span class="small">Edelweiß 1: ${esc(heliStatus())}</span></div>
   <div class="sec">OFFEN (${L.length})</div>${L.map(row).join('')||'<div class="small">Keine offenen Einsätze.</div>'}
   <div class="sec">ZULETZT ERLEDIGT</div>${done.map(c=>`<div class="prow small">✓ ${esc(c.title)} · ${esc(c.addr)}</div>`).join('')||'<div class="small">–</div>'}`}
-function bindLeit(){document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{toHost({t:'take',c:b.dataset.take});toast('Einsatz übernommen – folge dem Pfeil.');setTimeout(()=>UI.renderPanel(),400)});
+function bindLeit(){{const b=$('#lheli');if(b)b.onclick=()=>{heliRequest();UI.closeAll()}}document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{toHost({t:'take',c:b.dataset.take});toast('Einsatz übernommen – folge dem Pfeil.');setTimeout(()=>UI.renderPanel(),400)});
   document.querySelectorAll('[data-req]').forEach(b=>b.onclick=()=>{toHost({t:'req',c:b.dataset.req,u:b.dataset.u});toast('Angefordert.')})}
 function hostTake(d){const c=CALLS.find(c=>c.id===d.c);if(!c||c.st==='erledigt')return;for(const o of CALLS)if(o.players)o.players=o.players.filter(id=>id!==d.by||o.typ==='einsatz');if(!c.players.includes(d.by))c.players.push(d.by);if(c.st==='offen')c.st='disponiert';hostRadio(`Leitstelle: Verstanden, ${nameOf(d.by)} übernimmt ${c.title}, ${c.addr}.`,'radio');WS_FORCE=true}
 function hostReq(d){const c=CALLS.find(c=>c.id===d.c);if(!c||!UNIT_CAP[d.u])return;c.need[d.u]=(c.need[d.u]||0)+1;hostRadio(`Leitstelle: ${d.u==='sek'?'SEK':d.u==='heli'?'Polizeihubschrauber':d.u==='rtw'?'Rettungswagen':'Verstärkung'} für ${c.addr} angefordert.`,'radio');DISP_T=0;WS_FORCE=true}

@@ -26,6 +26,8 @@ function onEvent(from,d,local){
   if(t==='yl'){const x=d.x/100,y=d.y/100;const src=from===MYID?P:PEERS.get(from);if(src)src.bubble={t:String(d.m||'Polizei!').slice(0,40),until:now()+1800};if(isHost())npcYell(x,y,from);return}
   if(t==='gr'){const g={k:'gren',x:d.x/100,y:d.y/100,x2:d.x2/100,y2:d.y2/100,dur:900};addFx(g);setTimeout(()=>flashBang(g.x2,g.y2,from),900);return}
   if(t==='dr'){if(isHost())hostDoor(d);return}
+  if(t==='hc'){if(isHost())hostHeli(d,from);return}
+  if(t==='hx'){if(inHeli())heliExit(d.r===1);return}
   if(t==='rv'){if(d.p===MYID&&P.st==='down'){P.st='ok';P.hp=45;P.downT=0;addRadio('Du wurdest versorgt. Weiter geht’s!','good')}return}
   if(t==='dn'){const p=from===MYID?null:PEERS.get(from);addRadio(`${p?p.name:'Du'}: Kollege verwundet!`,'bad');if(isHost()){stat(from).down++;dispCopDown(from)}return}
   if(t==='cp'){const c=CARS.get(d.id);if(c&&!(P.car&&P.car.id===d.id&&amDriver())){c.x=c.tx=d.x/100;c.y=c.ty=d.y/100;c.a=c.ta=d.a/100;c.v=0;c.sir=d.s===1;c.drvBy=null}return}
@@ -56,7 +58,7 @@ function flashBang(x,y,from){SND.bang(x,y);addFx({k:'flash',x,y,dur:600});
 /* ---------- Host: Türen, Festnahmen, Schaden ---------- */
 const DOORLOCAL=new Map();
 function hostDoor(d){const D=DOORS[d.i];if(!D)return;if(d.op==='o'&&!D.locked)D.open=true;else if(d.op==='c'&&!D.broken)D.open=false;
-  else if(d.op==='k'){if(D.locked&&!D.broken){if(Math.random()<.45){D.broken=true;D.open=true}}else if(!D.broken){D.open=true;if(Math.random()<.3)D.broken=true}
+  else if(d.op==='k'){const sek=d.by&&unitOf(d.by)==='sek';if(sek&&!D.broken){D.broken=true;D.open=true;SND.door&&0}else if(D.locked&&!D.broken){if(Math.random()<.45){D.broken=true;D.open=true}}else if(!D.broken){D.open=true;if(Math.random()<.3)D.broken=true}
     pathDoorOpen();hearNoise(D.x,D.y,10);for(const n of NPCS.values())if(n.k==='sus'&&dist(n.x,n.y,D.x,D.y)<5&&n.st==='idle'){n.st='alert';n.react=.4+Math.random()*.5}}
   doorChanged(D);sendWorld(false)}
 function copPos(id){if(id===MYID)return{x:P.x,y:P.y};const p=PEERS.get(id);return p?{x:p.dx,y:p.dy}:null}
@@ -75,7 +77,7 @@ function npcDamage(n,dmg,w,by){if(n.st==='dead'||n.st==='gone')return;const pid=
   n.hp-=dmg;n.morale=(n.morale||.6)-.25;if(n.hp<45&&!n.injCall){n.injCall=1;dispInjured(n);if(isCop&&n.k!=='sus')callAdd('gewalt',n.x,n.y,{title:'Schüsse auf Unbeteiligte'})}
   if(n.hp<=0){n.hp=0;const was=n.st;n.st='dead';if(isCop&&n.k==='sus'&&!n.flagged)stat(pid).neut++;WS_FORCE=true;return}
   if(n.k==='sus'&&(n.st==='idle'||n.st==='surr'&&!n.fake)){n.st='alert';n.react=.2}
-  if(n.k==='sus'&&n.hp<45&&Math.random()<.5&&n.st!=='cuffed'){n.st='surr';n.wp='none';n.fake=false}
+  if(n.k==='sus'&&!n.nosurr&&n.hp<45&&Math.random()<.5&&n.st!=='cuffed'){n.st='surr';n.wp='none';n.fake=false}
   if(n.k==='civ'&&n.st!=='secured')n.st='cower';if(n.k==='amb'){n.st='panic';n.panicT=8;n.px=n.x+(Math.random()-.5);n.py=n.y}
   if(n.hp<45&&(n.k==='amb'||n.k==='civ'||n.k==='hos')){n.st='down';delete n.ord}
   WS_FORCE=true}
@@ -139,7 +141,7 @@ function simNpc(n,dt){
   if(n.ord&&ordTick(n,dt))return;
   if(n.st==='dead'||n.st==='gone'||n.st==='cuffed'||n.st==='free'||n.st==='secured'||n.st==='hostage')return;
   if(n.morale==null)n.morale=n.k==='sus'?.6:.3;
-  if(n.st==='stun'){n.stunT-=dt;if(n.stunT<=0){n.st=(n.k==='sus'&&(n.morale<.55||n.wp==='none'))?'surr':n.k==='sus'?'alert':'cower';if(n.st==='surr'){n.dropWp=n.wp;n.wp='none'}n.react=.4}return}
+  if(n.st==='stun'){n.stunT-=dt;if(n.stunT<=0){n.st=(n.k==='sus'&&!n.nosurr&&(n.morale<.55||n.wp==='none'))?'surr':n.k==='sus'?'alert':'cower';if(n.st==='surr'){n.dropWp=n.wp;n.wp='none'}n.react=.4}return}
   if(n.k==='amb')return simAmb(n,dt);
   if(n.k==='civ'){if(n.st==='panic'){n.panicT=(n.panicT||4)-dt;const ex=n.exit||(n.exit=n.b!=null&&BLDS[n.b].entry?BLDS[n.b].entry:{x:n.x,y:n.y});if(followPath(n,ex.x,ex.y,2.3,dt)||n.panicT<-6)n.st='cower'}return}
   // Verdächtige
@@ -147,12 +149,14 @@ function simNpc(n,dt){
   if(n.st==='surr'){n.surrT=(n.surrT||0)+dt;if(n.fake&&n.surrT>3){const near=copList().filter(c=>dist(c.x,c.y,n.x,n.y)<7);const watched=near.some(c=>Math.abs(angDiff(c.a,Math.atan2(n.y-c.y,n.x-c.x)))<.5);if(!watched&&Math.random()<dt*.4){n.st='fight';n.wp=n.dropWp||'pistol';n.fake=false;n.fireT=.4}}return}
   const vis=visibleCops(n,18,n.st==='idle'?1.2:Math.PI);let tgt=vis[0];
   if(!tgt&&UNITS.size&&n.st!=='idle'){let bo=null,bd=18;for(const o of NPCS.values()){if(!o.unit||o.st==='dead'||(o.k!=='cop'&&o.k!=='sek'))continue;const d=dist(o.x,o.y,n.x,n.y);if(d<bd&&los(n.x,n.y,o.x,o.y)){bd=d;bo=o}}if(bo)tgt={c:{id:bo.id,x:bo.x,y:bo.y,mov:true,npc:1},d:bd}}
+  if(n.amok&&amokTick(n,tgt,dt))return;
+  if(n.sleep&&n.st==='idle'){if(tgt&&tgt.d<4&&Math.random()<dt*.6){n.sleep=0;n.st='alert';n.react=1.2}return}
   if(n.st==='idle'){if(n.wander==null||n.wander<0){n.wander=2+Math.random()*4;n.wa=Math.random()*6.28}n.wander-=dt;n.a=lerp(n.a,n.a+angDiff(n.a,n.wa),dt*2);
     if(tgt){n.st='alert';n.react=([1.1,.8,.55][diff])*(.7+Math.random()*.6)}return}
   if(n.st==='alert'){if(tgt){turnTo(n,Math.atan2(tgt.c.y-n.y,tgt.c.x-n.x),5,dt);n.lastX=tgt.c.x;n.lastY=tgt.c.y;n.lost=0;n.react-=dt;
       if(n.react<=0){if(n.wp==='none'&&!n.melee)n.st='flee';else if(n.wp==='none'||n.wp==='knife')n.st=n.morale<.35?'flee':'fight';else n.st='fight';n.fireT=.2}}
     else{n.lost=(n.lost||0)+dt;if(n.lost>8)n.st='idle'}return}
-  if(n.st==='fight'){if(n.morale<.15&&Math.random()<dt*.5){n.st='flee';return}
+  if(n.st==='fight'){if(!n.nosurr&&n.morale<.15&&Math.random()<dt*.5){n.st='flee';return}
     const ranged=n.wp==='pistol'||n.wp==='rifle';
     if(tgt){n.lastX=tgt.c.x;n.lastY=tgt.c.y;n.lost=0;const al=turnTo(n,Math.atan2(tgt.c.y-n.y,tgt.c.x-n.x),ranged?4:6,dt);
       if(ranged){n.fireT=(n.fireT||0)-dt;if(al<.15&&n.fireT<=0)npcShoot(n,tgt.c);if(tgt.d>14)followPath(n,tgt.c.x,tgt.c.y,1.2,dt)}
@@ -283,14 +287,14 @@ let WS_T=0,WS_TICK=0,WS_FORCE=false;let WS_MKEY='';const KNOWN=new Map(),KNOWNC=
 const NEAR_R=34;
 function npcFull(n){return[n.id,NK.indexOf(n.k),Math.round(n.x*10),Math.round(n.y*10),Math.round(n.a*10),NS.indexOf(n.st),Math.round(n.hp),NW.indexOf(n.wp),n.sk,n.cl,ROLES.indexOf(n.r)]}
 const DOOR_CHG=new Set(),DOOR_ND=new Set();
-function doorChanged(D){DOOR_CHG.add(D.i);if(D.open||D.broken)DOOR_ND.add(D.i);else DOOR_ND.delete(D.i)}
-function doorRows(ids){const r=[];for(const i of ids){const D=DOORS[i];r.push(i,D.broken?2:D.open?1:0)}return r}
+function doorChanged(D){DOOR_CHG.add(D.i);if(D.lk0==null)D.lk0=D.locked;if(D.open||D.broken||D.locked!==D.lk0)DOOR_ND.add(D.i);else DOOR_ND.delete(D.i)}
+function doorRows(ids){const r=[];for(const i of ids){const D=DOORS[i];r.push(i,D.broken?2:D.open?1:(D.lk0!=null&&D.locked!==D.lk0)?(D.locked?3:4):0)}return r}
 function peerPos(id){const p=PEERS.get(id);const st=curStation();return p&&p.seen?{x:p.dx,y:p.dy}:{x:st.spawn.x,y:st.spawn.y}}
 function sendWorld(full,target){if(!ROOM)return;WS_TICK++;const amb=WS_TICK%3===0;
   const com={};if(WS_RM.length)com.rm=WS_RM.splice(0);
   if(full||WS_TICK%10===0){const pc=[];for(const c of CARS.values())if(c.k==='pol'&&!carOccupants(c.id)[0])pc.push([c.id,Math.round(c.x*100),Math.round(c.y*100),Math.round(c.a*100),c.sir?1:0]);com.pc=pc}
   if(DOOR_CHG.size){com.dd=doorRows(DOOR_CHG);DOOR_CHG.clear()}
-  com.ht=Date.now();if(FIRES.size||WS_TICK%10===0)com.fi=[...FIRES.values()].map(f=>[f.id,Math.round(f.x*10),Math.round(f.y*10),Math.round(f.hp)]);
+  com.ht=Date.now();{const h=heliRow();if(h)com.hl=h}if(FIRES.size||WS_TICK%10===0)com.fi=[...FIRES.values()].map(f=>[f.id,Math.round(f.x*10),Math.round(f.y*10),Math.round(f.hp)]);
   if(full||WS_TICK%10===0||WS_FORCE){com.ca=CALLS.filter(c=>c.st!=='erledigt'||Date.now()-c.tEnd<120000).map(c=>({id:c.id,typ:c.typ,p:c.p,x:Math.round(c.x),y:Math.round(c.y),title:c.title,addr:c.addr,st:c.st,units:c.units,players:c.players,t0:c.t0}));com.un=[...UNITS.values()].map(u=>({id:u.id,kind:u.kind,name:u.name,st:u.st}))}
   if(M){M.sc=HS;const mk=JSON.stringify(M);if(full||mk!==WS_MKEY||WS_TICK%20===0){com.m=M;WS_MKEY=mk}}
   if(full||WS_TICK%10===0){com.inc=[...INCS].map(([id,v])=>[id,v.r,Math.round(v.x*10),Math.round(v.y*10)])}
@@ -301,7 +305,7 @@ function sendWorld(full,target){if(!ROOM)return;WS_TICK++;const amb=WS_TICK%3===
       const known=K.has(n.id);if(known&&!imp&&!amb&&!full)continue;
       const r=npcFull(n);const key=r.slice(1,8).join(',');if(known&&K.get(n.id)===key)continue;K.set(n.id,key);rows.push(known?r.slice(0,8):r)}
     if(rows.length)d.n=rows;
-    if(full||amb||UNITS.size){const t=[];for(const c of CARS.values()){if(c.k==='pol')continue;if(c.k==='civ'&&!amb&&!full)continue;if(c.k==='civ'&&(Math.abs(c.x-pos.x)>42||Math.abs(c.y-pos.y)>34))continue;
+    if(full||amb||UNITS.size){const t=[];for(const c of CARS.values()){if(c.k==='pol'||c.tr)continue;if(c.k==='civ'&&!amb&&!full)continue;if(c.k==='civ'&&(Math.abs(c.x-pos.x)>42||Math.abs(c.y-pos.y)>34))continue;
       const key=[Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),c.sir?1:0,Math.round(c.hp||100)].join(',');if(!full&&KC.get(c.id)===key&&!c.v)continue;KC.set(c.id,key);t.push([c.id,KCAR.indexOf(c.k),Math.round(c.x*10),Math.round(c.y*10),Math.round(c.a*100),Math.round(c.v*10),c.col,c.sir?1:0,Math.round(c.hp||100)])}if(t.length)d.t=t}
     if(Object.keys(d).length>(full?1:0))ROOM.ws(d,pid)}
   for(const[pid]of KNOWN)if(!ROOM.peerIds().includes(pid)){KNOWN.delete(pid);KNOWNC.delete(pid)}}
@@ -318,12 +322,13 @@ function onWorld(d){
     if(d.f)for(const id of[...NPCS.keys()])if(!seen.has(id))NPCS.delete(id)}
   if(Array.isArray(d.rm))for(const id of d.rm){NPCS.delete(id);if(CARS.has(id)&&CARS.get(id).k!=='pol')CARS.delete(id)}
   if(Array.isArray(d.t)){for(const r of d.t){let c=CARS.get(r[0]);if(!c){c=mkCar(r[0],KCAR[r[1]]||'civ',r[2]/10,r[3]/10,r[4]/100,r[6])}c.tx=r[2]/10;c.ty=r[3]/10;c.ta=r[4]/100;c.v=r[5]/10;c.col=r[6];c.sir=r[7]===1;if(r[8]!=null)c.hp=r[8];if(c.k==='sus'&&c.hp<=0)c.bailed=true;c.lastT=now()}
-    if(d.f)for(const c of[...CARS.values()])if(c.k!=='pol'&&!d.t.some(r=>r[0]===c.id))CARS.delete(c.id)}
+    if(d.f)for(const c of[...CARS.values()])if(c.k!=='pol'&&!c.tr&&!d.t.some(r=>r[0]===c.id))CARS.delete(c.id)}
+  if(d.hl&&!isHost())onHeliRow(d.hl);
   if(Array.isArray(d.fi))FIREV=d.fi.map(r=>({id:r[0],x:r[1]/10,y:r[2]/10,hp:r[3]}));if(Array.isArray(d.ca))CALLV=d.ca;if(Array.isArray(d.un))UNITV=d.un;
   if(Array.isArray(d.inc))INCV=d.inc.map(r=>({id:r[0],r:r[1],x:r[2]/10,y:r[3]/10}));
   if(Array.isArray(d.pc))for(const r of d.pc){const c=CARS.get(r[0]);if(!c||(P.car&&P.car.id===c.id&&amDriver()))continue;if(c.drvBy&&now()-c.lastT<1500)continue;c.tx=r[1]/100;c.ty=r[2]/100;c.ta=r[3]/100;c.v=0;c.sir=r[4]===1}
-  if(Array.isArray(d.dd)){if(d.dfull)for(const D of DOORS){if(D.open||D.broken){D.open=false;D.broken=false}}
-    for(let k=0;k+1<d.dd.length;k+=2){const D=DOORS[d.dd[k]];if(!D||now()-(DOORLOCAL.get(D.i)||0)<700)continue;const ch=d.dd[k+1];D.broken=ch===2;D.open=ch!==0}pathDoorOpen()}
+  if(Array.isArray(d.dd)){if(d.dfull)for(const D of DOORS){if(D.open||D.broken){D.open=false;D.broken=false}if(D.lk0!=null)D.locked=D.lk0}
+    for(let k=0;k+1<d.dd.length;k+=2){const D=DOORS[d.dd[k]];if(!D||now()-(DOORLOCAL.get(D.i)||0)<700)continue;const ch=d.dd[k+1];if(D.lk0==null)D.lk0=D.locked;if(ch===3||ch===4){D.locked=ch===3;D.open=false;D.broken=false;continue}D.locked=D.lk0;D.broken=ch===2;D.open=ch!==0}pathDoorOpen()}
   if(d.m&&typeof d.m==='object'){const old=M;M=d.m;if(M.sc)for(const k in M.sc)HS[k]=M.sc[k];onMChange(old)}
 }
 function incList(){if(isHost())return[...INCS].map(([id,v])=>({id,r:v.r,x:v.x,y:v.y}));return INCV.map(v=>{const n=NPCS.get(v.id);return n&&now()-(n.upT||0)<3000?{id:v.id,r:v.r,x:n.x,y:n.y}:v})}
@@ -336,7 +341,7 @@ function smoothRemote(dt){const k=Math.min(1,dt*10);
     if(dist(p.dx,p.dy,p.x,p.y)>4){p.dx=p.x;p.dy=p.y}else{p.dx+=(p.x-p.dx)*Math.min(1,dt*12);p.dy+=(p.y-p.dy)*Math.min(1,dt*12)}p.da+=angDiff(p.da,p.a)*Math.min(1,dt*15)}
 }
 function hostTick(dt){
-  dodgeTick(dt);chatterTick(dt);
+  dodgeTick(dt);chatterTick(dt);heliTick(dt);
   if(!M)M=newShift();
   ensureAmbient();
   FRAME++;
@@ -378,3 +383,14 @@ function chatterTick(dt){CHAT_T-=dt;if(CHAT_T>0)return;CHAT_T=.7+Math.random()*.
     else if(n.k==='sus'&&n.st==='surr'&&Math.random()<.3)npcSay(n,R_(['Nicht schießen!','Ich hab nix gemacht!','Okay, okay!']));
     else if(n.k==='sus'&&n.st==='cuffed'&&Math.random()<.25)npcSay(n,R_(['Ich will meinen Anwalt!','Das ist Polizeigewalt!','Die sind zu eng!']));
     else if(n.k==='civ'&&n.st==='cower'&&Math.random()<.3)npcSay(n,R_(['Bitte helfen Sie mir!','Hier drüben!','Nicht schießen!']))}}
+
+/* ---- Amoktäter (Host): sucht gezielt Menschen, ergibt sich nicht ---- */
+function amokTick(n,tgt,dt){if(n.st==='surr'||n.st==='flee')n.st='fight';if(tgt){n.st='fight';return false}
+  n.fireT=(n.fireT||0)-dt;n.huntT=(n.huntT||0)-dt;
+  // Opfer in Sicht?
+  let v=null,vd=16;for(const o of NPCS.values()){if((o.k!=='civ'&&o.k!=='amb'&&o.k!=='hos')||o.st==='dead'||o.st==='gone')continue;if(Math.abs(o.x-n.x)>vd||Math.abs(o.y-n.y)>vd)continue;const d=dist(o.x,o.y,n.x,n.y);if(d<vd&&los(n.x,n.y,o.x,o.y)){vd=d;v=o}}
+  if(v){n.st='fight';const al=turnTo(n,Math.atan2(v.y-n.y,v.x-n.x),3.5,dt);if(al<.2&&n.fireT<=0){npcShoot(n,{x:v.x,y:v.y,id:v.id,npc:1,mov:v.st==='panic'});if(n.burst===0)n.fireT+=1.2+Math.random()*1.6}
+    if(vd>9)followPath(n,v.x,v.y,1.1,dt);if(Math.random()<dt*.15)npcSay(n,R_(['Ihr seid alle schuld!','Keiner kommt hier raus!','Lauft doch!']));return true}
+  // weitersuchen: zufällige Punkte im Gebäude, später auch draußen
+  if(!n.hunt||n.huntT<=0||followPath(n,n.hunt.x,n.hunt.y,1.25,dt)){n.huntT=8+Math.random()*6;const b=n.b!=null?BLDS[n.b]:null;n.hunt=b&&Math.random()<.85?freeFloor(b):{x:n.x+(Math.random()-.5)*30,y:n.y+(Math.random()-.5)*30}}
+  n.st='alert';n.react=.3;return true}

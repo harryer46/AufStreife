@@ -24,7 +24,7 @@ function startScreen(){load();const s=$('#start');
     ME={name,color:col,load:ME&&ME.load?ME.load:defaultLoad()};save();s.hidden=true;startGame()};
   $('#sgo').onclick=go;['sname','spw'].forEach(id=>$('#'+id).addEventListener('keydown',e=>{if(e.key==='Enter')go()}));
   applyTouch()}
-function startGame(){if(!MAP_READY)return;if(SET.q!=null&&SET.q!=='auto')setQuality(+SET.q);GAME_ON=true;P.spawnedAt=now();audioInit();equip();const ST=curStation();const sp=freeSpot(ST.spawn.x+(Math.random()-.5)*2,ST.spawn.y+(Math.random()-.5)*2);P.x=sp.x;P.y=sp.y;P.a=-Math.PI/2;CAM.x=P.x;CAM.y=P.y;
+function startGame(){if(!MAP_READY)return;if(SET.q!=null&&SET.q!=='auto')setQuality(+SET.q);GAME_ON=true;P.spawnedAt=now();audioInit();equip();const ST=myStation();const sp=freeSpot(ST.spawn.x+(Math.random()-.5)*2,ST.spawn.y+(Math.random()-.5)*2);P.x=sp.x;P.y=sp.y;P.a=-Math.PI/2;CAM.x=P.x;CAM.y=P.y;
   MYJT=Date.now();initRoom();addRadio(`Leitstelle: Guten Morgen, ${ME.name}. Dienstplan hängt im Besprechungsraum, Ausrüstung gibt’s in der Waffenkammer.`,'radio');plog('[start]',ME.name,'v'+VERSION)}
 let LT=now(),VIST=0,MINIT=0,FEMA=16,QT=0,QUP=0;
 function autoQuality(ms,dt){FEMA=FEMA*.95+ms*.05;if(SET.q!=null&&SET.q!=='auto')return;QT+=dt;if(QT<3)return;QT=0;
@@ -46,5 +46,5 @@ function loop(){const t=now();let dt=(t-LT)/1000;LT=t;if(GAME_ON&&!document.hidd
   requestAnimationFrame(loop)}
 startScreen();requestAnimationFrame(loop);
 $('#sgo').disabled=true;$('#sgo').textContent='⏳ KARTE LÄDT …';
-loadCity().then(()=>{initPoliceCars();initTraffic();buildFeatureGrid();setTimeout(buildMini,50);$('#sgo').disabled=false;$('#sgo').textContent='🚓 DIENST ANTRETEN';window.__ppReady=true})
+loadCity().then(()=>{initSekBase();initPoliceCars();initTraffic();buildFeatureGrid();setTimeout(buildMini,50);$('#sgo').disabled=false;$('#sgo').textContent='🚓 DIENST ANTRETEN';window.__ppReady=true})
   .catch(e=>{console.error(e);$('#sgo').textContent='Karte konnte nicht geladen werden';toast('Fehler beim Laden der Karte: '+e.message,10000)});

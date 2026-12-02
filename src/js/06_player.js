@@ -10,7 +10,7 @@ addEventListener('blur',()=>{KEYS.clear();MOUSE.down=false});
 function a_blur(){document.activeElement&&document.activeElement.blur()}
 function onKeyPress(k,e){if(!GAME_ON||UI.modal()){if(k==='escape')UI.closeAll();else if(k==='m'&&MAPVW.open)closeMap();return}
   if(k==='f')yell();else if(k==='q')kickDoor();else if(k==='g')throwFlash();else if(k==='r')reload();else if(k==='h')toggleSiren();
-  else if(k>='1'&&k<='7'){const w=P.slots[+k-1];if(w)switchW(w)}else if(k==='t'||k==='enter'){e.preventDefault();UI.chatOpen()}else if(k==='m')UI.toggleMap();else if(k==='l')UI.cur==='leit'?UI.closeAll():UI.open('leit');
+  else if(k>='1'&&k<='7'){const w=P.slots[+k-1];if(w)switchW(w)}else if(k==='t'||k==='enter'){e.preventDefault();UI.chatOpen()}else if(k==='m')UI.toggleMap();else if(k==='j')heliRequest();else if(k==='l')UI.cur==='leit'?UI.closeAll():UI.open('leit');
   else if(k==='c'){P.sneak=!P.sneak;toast(P.sneak?'Schleichen an (leise, genauer)':'Schleichen aus',1200)}
   else if(k==='+'||k==='='){CAM.zm=clamp(CAM.zm*1.15,.45,3)}else if(k==='-'){CAM.zm=clamp(CAM.zm/1.15,.45,3)}
   else if(k==='escape')UI.closeAll();else if(k==='tab')UI.toggleScore(true)}
@@ -58,7 +58,7 @@ function updatePlayer(dt){
   handleAct(dt);
 }
 let fireHeld=false;
-function respawn(){const st=curStation();const s=freeSpot(st.spawn.x,st.spawn.y);P.x=s.x;P.y=s.y;P.car=null;equip();P.downT=0;MYSTATS.down++;pushPres();addRadio('Du bist zurück auf der Wache (neu ausgerüstet).','sys')}
+function respawn(){const st=myStation();const s=freeSpot(st.spawn.x,st.spawn.y);P.x=s.x;P.y=s.y;P.car=null;equip();P.downT=0;MYSTATS.down++;pushPres();addRadio('Du bist zurück auf der Wache (neu ausgerüstet).','sys')}
 function pushOutOfCar(o,car,r){const ca=Math.cos(car.a),sa=Math.sin(car.a);const dx=o.x-car.x,dy=o.y-car.y;const lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca;const hl=1.1+r,hw=.53+r;
   if(Math.abs(lx)<hl&&Math.abs(ly)<hw){const px=hl-Math.abs(lx),py=hw-Math.abs(ly);let nlx=lx,nly=ly;if(px<py)nlx=Math.sign(lx||1)*hl;else nly=Math.sign(ly||1)*hw;o.x=car.x+nlx*ca-nly*sa;o.y=car.y+nlx*sa+nly*ca;return true}return false}
 
@@ -97,12 +97,14 @@ function toggleSiren(){const c=myCar();if(c&&amDriver()){c.sir=!c.sir;SND.ui()}}
 /* ---- Interaktion (E) ---- */
 function interactTarget(){
   if(P.st==='down')return null;
-  const c=myCar();if(c)return{k:'exit',label:amDriver()?'Aussteigen   [H] Martinshorn':'Aussteigen'};
+  const c=myCar();if(c&&c.k==='heli')return heliCanExit()?{k:'exit',label:HELI.st==='hover'?'Abseilen':'Aussteigen'}:{k:'none',label:'Im Flug – Ziel auf der Karte [M] wählen'};
+  if(c)return{k:'exit',label:amDriver()?'Aussteigen   [H] Martinshorn':'Aussteigen'};
   for(const p of PEERS.values())if(p.st==='down'&&!p.car&&dist(P.x,P.y,p.dx,p.dy)<1.3)return{k:'revive',id:p.id,hold:2.5,label:`${p.name} versorgen (halten)`};
   let bn=null,bd=1.1;for(const n of NPCS.values()){if(Math.abs(n.x-P.x)>1.5||Math.abs(n.y-P.y)>1.5)continue;const d=dist(P.x,P.y,n.x,n.y);if(d>=bd)continue;const a=npcAction(n);if(a){bd=d;bn={k:'npc',id:n.id,hold:a.hold,label:a.label}}}if(bn)return bn;
   const d=doorInFront();if(d&&!d.broken)return{k:'door',d,label:d.open?'Tür schließen':d.locked?'Tür verschlossen – [Q] eintreten':'Tür öffnen'};
   for(const o of OBJS)if(dist(P.x,P.y,o.x,o.y)<o.r)return{k:'obj',o,label:o.label};
   {const n=talkTarget(1.4);if(n)return{k:'talk',n,label:'Ansprechen'}}
+  {const h=heliCar();if(h&&(HELI.st==='ground'||HELI.st==='base')&&HELI.alt<.2&&dist(P.x,P.y,h.x,h.y)<3.4){const occ=carOccupants('th');const free=[1,2,3,4,5,6].find(s=>!occ[s]);return free==null?{k:'none',label:'Hubschrauber voll'}:{k:'enter',car:h,seat:free,label:'In den Hubschrauber einsteigen'}}}
   let bc=null,bcd=2.1;for(const car of CARS.values()){if(car.k!=='pol')continue;const dd=dist(P.x,P.y,car.x,car.y);if(dd<bcd){bcd=dd;bc=car}}
   if(bc){const occ=carOccupants(bc.id);const free=[0,1,2,3].find(s=>!occ[s]);if(free==null)return{k:'none',label:'Wagen voll'};return{k:'enter',car:bc,seat:free,label:free===0?'Einsteigen (Fahrer)':'Einsteigen (Beifahrer)'}}
   return null}
@@ -116,6 +118,7 @@ function handleAct(dt){const held=isDown('e')||INPUT.act||(P.w==='cuffs'&&(INPUT
   if(held&&tgt&&tgt.hold){if(!P.act||P.act.key!==tgt.k+tgt.id)P.act={key:tgt.k+tgt.id,t:0,need:tgt.hold,tgt};P.act.t+=dt;if(P.act.t>=P.act.need){doInteract(tgt);P.act=null}}
   else P.act=null;actHeldPrev=held}
 function doInteract(t){
+  if(t.k==='exit'&&inHeli()){heliExit(HELI.st==='hover');return}
   if(t.k==='exit'){const c=myCar();if(Math.abs(c.v)>1.5){toast('Erst anhalten');return}const side=[[0,-1.25],[0,1.25],[-1.9,0],[1.9,0]];const ca=Math.cos(c.a),sa=Math.sin(c.a);
     for(const[lx,ly]of side){const x=c.x+lx*ca-ly*sa,y=c.y+lx*sa+ly*ca;if(!circleHits(x,y,PR)){if(amDriver()){ev({t:'cp',id:c.id,x:Math.round(c.x*100),y:Math.round(c.y*100),a:Math.round(c.a*100),s:c.sir?1:0});c.v=0}P.car=null;P.x=x;P.y=y;P.vx=P.vy=0;return}}toast('Kein Platz zum Aussteigen');return}
   if(t.k==='enter'){P.car={id:t.car.id,seat:t.seat};if(t.seat===0){const c=t.car;c.tx=c.x;c.ty=c.y;c.ta=c.a;c.v=0;c.vx=c.vy=0;c.steer=0}SND.door(P.x,P.y,false);return}

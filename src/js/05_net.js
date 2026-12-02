@@ -69,7 +69,7 @@ function validPeer(p){return p&&p.v===VERSION&&typeof p.jt==='number'}
 function hostId(){let best=MYID,bj=MYJT;for(const p of PEERS.values()){if(!validPeer(p))continue;if(p.jt<bj||(p.jt===bj&&p.id<best)){best=p.id;bj=p.jt}}return best}
 function isHost(){return hostId()===MYID}
 let WAS_HOST=null;
-function pushPres(full){if(!ROOM||!ME)return;ROOM.presence({v:VERSION,jt:MYJT,n:ME.name,c:ME.color,ld:[ME.load.prim,ME.load.vest,ME.load.flash,ME.load.taser?1:0],rd:READY?1:0,sc:MYSTATS})}
+function pushPres(full){if(!ROOM||!ME)return;ROOM.presence({v:VERSION,jt:MYJT,n:ME.name,c:ME.color,ld:[ME.load.prim,ME.load.vest,ME.load.flash,ME.load.taser?1:0,ME.load.unit||'streife',ME.load.sec||'pistol',ME.load.helm||'none'],rd:READY?1:0,sc:MYSTATS})}
 let READY=false;
 const MYSTATS={arr:0,neut:0,unauth:0,civ:0,res:0,down:0,hits:0,shots:0};
 function bindRoom(r){
@@ -86,7 +86,7 @@ function bindRoom(r){
 function onPeerMove(p,d){
   if(typeof d.x!=='number'||typeof d.y!=='number')return;p.x=d.x/100;p.y=d.y/100;p.a=(d.a||0)/100;if(!p.seen){p.seen=true;p.dx=p.x;p.dy=p.y;p.da=p.a}
   p.hp=+d.h||0;p.st=d.s===1?'down':'ok';p.w=WEAP[d.w]?d.w:'pistol';p.lastMv=now();p.walk=!!d.wk;
-  p.car=Array.isArray(d.c)&&CARS.has(d.c[0])?{id:d.c[0],seat:clamp(d.c[1]|0,0,3)}:null;
+  p.car=Array.isArray(d.c)&&CARS.has(d.c[0])?{id:d.c[0],seat:clamp(d.c[1]|0,0,7)}:null;
   if(p.car&&p.car.seat===0&&Array.isArray(d.cs)){const c=CARS.get(p.car.id);if(c){c.tx=d.cs[0]/100;c.ty=d.cs[1]/100;c.ta=d.cs[2]/100;c.v=d.cs[3]/10;c.sir=d.cs[4]===1;c.drvBy=p.id;c.lastT=now()}}
 }
 // eigene Bewegung senden (15/s, im Stand seltener)

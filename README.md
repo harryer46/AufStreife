@@ -48,6 +48,12 @@ Der TURN-Worker (`pp-turn…workers.dev`) erlaubt standardmäßig `https://harry
 Zahlentasten: **1** Sprechen · **2** Fäuste · **3** Schlagstock · **4** Handschellen · **5** Taser · **6** Pistole · **7** Langwaffe.
 Mit „Sprechen“ (oder E) kann jede Person angesprochen werden: begrüßen, Ausweis verlangen (mit Abfrage, manche sind zur Festnahme ausgeschrieben oder flüchten), nach Beobachtungen fragen (Hinweise zum Einsatzort), weiterschicken, stehen bleiben lassen, mitnehmen (folgen), auf den Boden. Störer/Verdächtige: beruhigen, befragen, Platzverweis, Festnahme ankündigen, Gefesselte abführen.
 
+## SEK & Hubschrauber (ab v0.4.0)
+- **SEK Stuttgart** ist eine eigene Dienststelle (Dienstplan → *Meine Dienststelle*). Dort gibt es eine eigene Waffenkammer (G36, G28, Plattenträger, SEK-Helm, bis zu 5 Blendgranaten), SEK-Fahrzeuge und den Landeplatz des Hubschraubers. SEK-Kräfte öffnen jede Tür mit **Q** sofort.
+- **SEK-Lagen** (Schichtleiter wählt 0–3 pro Schicht): Amoklauf, bewaffneter Täter verbarrikadiert, Geiselnahme, Hochrisiko-Festnahme. Streifen sperren ab und evakuieren, das SEK führt den Zugriff. Ohne SEK-Spieler rückt ein NPC-SEK an. Beim Amoklauf greifen alle sofort ein.
+- **Hubschrauber „Edelweiß 1“**: am Landeplatz mit **E** einsteigen, auf der Karte (**M**) den Absetzpunkt anklicken. Er landet dort oder seilt die Kräfte ab, wenn kein Platz ist. Mit **J** (oder in der Leitstelle) holt er dich überall ab.
+- **Sichtkegel** wie bei Door Kickers: Du siehst nur nach vorn (ca. 110°) und einen kleinen Bereich rundum. Was deine Kollegen sehen, siehst du auch.
+
 ## Spielablauf
 
 1. **Revier:** Wache (Spawn), **Waffenkammer** (Waffenregal) (Primärwaffe MP5/Mehrzweckgewehr, Weste, Blendgranaten, Taser), **Besprechung** mit Dienstplan (= Lobby).
@@ -77,6 +83,7 @@ Karte neu erzeugen: `python3 osm/build_vec.py` (aus `osm/kessel_osm.json`, benö
 
 ## Versionen
 
+- **v0.4.0** – Sichtkegel nach vorn mit geteilter Team-Sicht, SEK als eigene Dienststelle, SEK-Lagen (Amok, Barrikade, Geiselnahme, Hochrisiko-Festnahme), Transporthubschrauber mit frei wählbarem Absetzpunkt und Abholung, neues Ausrüstungsmenü (Unterzieh-/Überziehweste, SK4-Weste, Plattenträger, Helme, MP7, G36, G28, Glock 17).
 - **v0.3.3** – Sichtbereich als exaktes Vektor-Polygon (Strahlen genau an Wandecken, jedes Bild neu berechnet) statt gerastertem Nebelbild mit 20 Hz: scharfe Schattenkanten, kein Nachziehen mehr.
 - **v0.3.2** – Keine Sprachausgabe mehr (stattdessen Sprechblasen), Passanten springen vor heranfahrenden Autos seitlich weg, fliehen bei Schüssen oder suchen Deckung und warten ab, Gerede in Sprechblasen (Grüßen, Pöbeln, Betrunkene, Schaulustige), fliegender Tackle im Sprint mit Fäusten, Flackern der Karte behoben (Kachel-Cache ohne Verdrängen sichtbarer Stücke, Zoomstufen mit Hysterese).
 - **v0.3.1** – Bessere Leistung (Qualitätsstufen, Pixelbudget für Kartenkacheln, automatische Anpassung), Stadtkarte mit Zoom/Verschieben, Straßennamen und POIs, Adresssuche mit Navi-Route (Spielwelt, Minikarte, Karte), noch näherer Zoom plus Zoom-Knöpfe.

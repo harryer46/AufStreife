@@ -76,7 +76,7 @@ async function loadCity(){
 }
 function bbox(pts){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let k=0;k<pts.length;k+=2){x0=Math.min(x0,pts[k]);x1=Math.max(x1,pts[k]);y0=Math.min(y0,pts[k+1]);y1=Math.max(y1,pts[k+1])}return[x0,y0,x1,y1]}
 const inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH;
-function curStation(){return STATIONS[M&&M.cfg&&M.cfg.rev!=null?clamp(M.cfg.rev|0,0,STATIONS.length-1):0]||STATIONS[0]}
+function curStation(){const n=(typeof REV_N!=='undefined'&&REV_N)||STATIONS.length;return STATIONS[M&&M.cfg&&M.cfg.rev!=null?clamp(M.cfg.rev|0,0,n-1):0]||STATIONS[0]}
 /* ---- Segment-Abfragen ---- */
 let STAMP=1;let SEEN=new Uint32Array(16);
 function segActive(i,mode){const t=STY[i];if(t===3){const d=DOORS[SDR[i]];return!(d.open||d.broken)}if(mode===0)return true;return t===0}  // mode 0 = Bewegung, 1 = Sicht/Schuss

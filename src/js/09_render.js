@@ -6,7 +6,7 @@ let VW=0,VH=0,DPR=1;
 const QS={dpr:[1,1.5,2],bmax:[24,40,60],px:[10e6,20e6,34e6],rays:[110,170,240],det:[0,1,1]};
 let QL=(navigator.hardwareConcurrency||4)<=4||matchMedia('(pointer:coarse)').matches?1:2;
 function setQuality(l,why){l=clamp(l,0,2);if(l===QL)return;QL=l;ZB_CUR=0;resize();if(why)toast('Grafik: '+['Niedrig','Mittel','Hoch'][QL]+' '+why,2500)}
-function resize(){DPR=Math.min(QS.dpr[QL],devicePixelRatio||1);VW=innerWidth;VH=innerHeight;cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';fogC.width=Math.ceil(VW/2);fogC.height=Math.ceil(VH/2)}
+function resize(){DPR=Math.min(QS.dpr[QL],devicePixelRatio||1);VW=innerWidth;VH=innerHeight;cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';}
 addEventListener('resize',resize);resize();
 // Karte in Quadraten (Chunks) als Vektorgrafik in Bildschirmauflösung zeichnen und zwischenspeichern
 const CHU=16;const CHUNKS=new Map();let CHUNK_T=0,CH_BUDGET=0;let FG=null;
@@ -112,18 +112,29 @@ function updateCam(dt){const minD=Math.min(VW,VH);const c=myCar();const want=(c?
   CAM.x=lerp(CAM.x,tx,Math.min(1,dt*8));CAM.y=lerp(CAM.y,ty,Math.min(1,dt*8));CAM.shake=Math.max(0,CAM.shake-dt*1.5)}
 
 let VISPOLY=[];
-// Sichtpolygon als Vektor: Strahlen genau an die Ecken der sichtblockierenden Wände (±ε) plus Randkreis
+// Sichtpolygon als Vektor: Sichtkegel nach vorn (wie Door Kickers) + kleiner Nahbereich rundum.
+// Strahlen genau an die Ecken sichtblockierender Wände (±ε) und an die Kegelränder.
 const VIS_ANG=new Float64Array(8192);let VIS_N=0,VIS_MS=0;
-function computeVis(){const t0=performance.now();const R=P.car?36:22;const ox=P.x,oy=P.y;let n=0;const A=VIS_ANG;
-  const NC=QS.rays[QL]>>1;for(let i=0;i<NC;i++)A[n++]=i/NC*Math.PI*2-Math.PI;
-  const E=1e-4,R2=R*R;eachSeg(ox-R,oy-R,ox+R,oy+R,i=>{if(!segActive(i,1))return;
-    for(let e=0;e<2;e++){const x=e?SX2[i]:SX1[i],y=e?SY2[i]:SY1[i];const dx=x-ox,dy=y-oy;if(dx*dx+dy*dy>R2)continue;if(n>8180)return false;const a=Math.atan2(dy,dx);A[n++]=a-E;A[n++]=a;A[n++]=a+E}
-    // Wand schneidet den Sichtkreis: Schnittpunkte ebenfalls als Strahlrichtungen
-  });
+const FOV_FOOT=1.92,VIS_NEAR=1.6;   // ~110°, 3,2 m Nahbereich
+function visParams(car){return car?{fov:7,R:36,rn:36}:{fov:FOV_FOOT,R:22,rn:VIS_NEAR}}
+function visPoly(ox,oy,a,V,NC){const{fov,R,rn}=V;const full=fov>6.2,h=fov/2;let n=0;const A=VIS_ANG;const E=1e-4;
+  const wrap=x=>x>Math.PI?x-2*Math.PI:x<-Math.PI?x+2*Math.PI:x;
+  if(full){for(let i=0;i<NC;i++)A[n++]=i/NC*Math.PI*2-Math.PI}
+  else{for(let i=0;i<=NC;i++)A[n++]=wrap(a-h+i/NC*fov);for(let i=0;i<32;i++)A[n++]=i/32*Math.PI*2-Math.PI;for(const b of[a-h,a+h]){A[n++]=wrap(b-E);A[n++]=wrap(b+E)}}
+  const R2=R*R,rn2=(rn+.6)*(rn+.6);
+  eachSeg(ox-R,oy-R,ox+R,oy+R,i=>{if(!segActive(i,1))return;
+    for(let e=0;e<2;e++){const x=e?SX2[i]:SX1[i],y=e?SY2[i]:SY1[i];const dx=x-ox,dy=y-oy;const d2=dx*dx+dy*dy;if(d2>R2)continue;const g=Math.atan2(dy,dx);
+      if(!full&&d2>rn2&&Math.abs(angDiff(a,g))>h+.01)continue;if(n>8180)return false;A[n++]=wrap(g-E);A[n++]=g;A[n++]=wrap(g+E)}});
   const S=A.subarray(0,n).sort();const pts=new Float32Array(n*2);let m=0,la=-9;
-  for(let k=0;k<n;k++){const a=S[k];if(a-la<2e-5)continue;la=a;const dx=Math.cos(a),dy=Math.sin(a);const r=raycast(ox,oy,dx,dy,R,1);const d=r.hit?r.d+.06:r.d;pts[m++]=ox+dx*d;pts[m++]=oy+dy*d}
-  VISPOLY=pts.subarray(0,m);VIS_N=m>>1;VIS_MS=VIS_MS*.9+(performance.now()-t0)*.1}
-function canSee(x,y){if(dist(P.x,P.y,x,y)>(P.car?36:22))return false;return los(P.x,P.y,x,y)}
+  for(let k=0;k<n;k++){const g=S[k];if(g-la<2e-5)continue;la=g;const dx=Math.cos(g),dy=Math.sin(g);const rr=full||Math.abs(angDiff(a,g))<=h?R:rn;const r=raycast(ox,oy,dx,dy,rr,1);const d=r.hit?r.d+.06:r.d;pts[m++]=ox+dx*d;pts[m++]=oy+dy*d}
+  return pts.subarray(0,m)}
+function computeVis(){const t0=performance.now();const N=QS.rays[QL];
+  VISPOLY=visPoly(P.x,P.y,P.a,visParams(P.car),N);VIS_N=VISPOLY.length>>1;
+  // Sicht der Kollegen in der Nähe (geteiltes Lagebild)
+  for(const p of PEERS.values()){p.vis=null;if(!p.seen||!validPeer(p)||p.st==='down'||Math.abs(p.dx-CAM.x)>60||Math.abs(p.dy-CAM.y)>45)continue;p.vis=visPoly(p.dx,p.dy,p.da,visParams(p.car),N>>1)}
+  VIS_MS=VIS_MS*.9+(performance.now()-t0)*.1}
+function seesFrom(ox,oy,a,car,x,y){const V=visParams(car);const d=dist(ox,oy,x,y);if(d>V.R)return false;if(d>V.rn+.3&&Math.abs(angDiff(a,Math.atan2(y-oy,x-ox)))>V.fov/2+.03)return false;return los(ox,oy,x,y)}
+function canSee(x,y){if(seesFrom(P.x,P.y,P.a,P.car,x,y))return true;for(const p of PEERS.values())if(p.vis&&seesFrom(p.dx,p.dy,p.da,p.car,x,y))return true;return false}
 
 function W2S(x,y){return[(x-CAM.x)*CAM.z+VW/2,(y-CAM.y)*CAM.z+VH/2]}
 function draw(){
@@ -163,6 +174,7 @@ function draw(){
   ctx.restore();
   // Nebel (Sichtlinie)
   drawFog(x0,y0,z);
+  ctx.setTransform(DPR*z,0,0,DPR*z,(VW/2-CAM.x*z)*DPR,(VH/2-CAM.y*z)*DPR);drawTransportHeli();ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.setTransform(DPR,0,0,DPR,0,0);
   drawLabels(op);
   // Bildschirmeffekte
@@ -174,14 +186,14 @@ function draw(){
 // Sichtnebel: wird nur bei neuem Sichtfeld (20×/s) neu gezeichnet, dazwischen mit der Kamera verschoben
 const FOGM=1.3,FOGS=1/3;let FOG={x:0,y:0,z:1,ok:false};
 function renderFog(){}
-function drawFog(x0,y0,z){const V=VISPOLY;if(!V.length)return;const R=P.car?36:22;const sh=0;
-  ctx.setTransform(DPR*z,0,0,DPR*z,(VW/2-CAM.x*z)*DPR,(VH/2-CAM.y*z)*DPR);const w=VW/z,h=VH/z;
-  const poly=()=>{ctx.moveTo(V[0],V[1]);for(let i=2;i<V.length;i+=2)ctx.lineTo(V[i],V[i+1]);ctx.closePath()};
-  ctx.fillStyle='rgba(6,8,14,.72)';ctx.beginPath();ctx.rect(x0-1,y0-1,w+2,h+2);poly();ctx.fill('evenodd');
-  // weicher Abfall zum Rand der Sichtweite
-  ctx.save();ctx.beginPath();poly();ctx.clip();const g=ctx.createRadialGradient(P.x,P.y,R*.55,P.x,P.y,R);g.addColorStop(0,'rgba(6,8,14,0)');g.addColorStop(1,'rgba(6,8,14,.72)');ctx.fillStyle=g;ctx.fillRect(P.x-R,P.y-R,R*2,R*2);ctx.restore();
-  ctx.setTransform(DPR,0,0,DPR,0,0)}
-function drawCar(c){if(c.k==='heli')return;if(c.k==='rtw'||c.k==='fw'||c.k==='sek')return drawBigCar(c);ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);const L=2.2,Wd=1.05;
+function drawFog(x0,y0,z){if(!VISPOLY.length)return;if(fogC.width!==cv.width||fogC.height!==cv.height){fogC.width=cv.width;fogC.height=cv.height}
+  const f=fctx;f.setTransform(1,0,0,1,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,fogC.width,fogC.height);f.fillStyle='rgba(6,8,14,.74)';f.fillRect(0,0,fogC.width,fogC.height);
+  f.globalCompositeOperation='destination-out';f.setTransform(DPR*z,0,0,DPR*z,(VW/2-CAM.x*z)*DPR,(VH/2-CAM.y*z)*DPR);
+  const cut=(V,ox,oy,car)=>{const R=visParams(car).R;const g=f.createRadialGradient(ox,oy,R*.55,ox,oy,R);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');f.fillStyle=g;
+    f.beginPath();f.moveTo(V[0],V[1]);for(let i=2;i<V.length;i+=2)f.lineTo(V[i],V[i+1]);f.closePath();f.fill()};
+  cut(VISPOLY,P.x,P.y,P.car);for(const p of PEERS.values())if(p.vis&&p.vis.length)cut(p.vis,p.dx,p.dy,p.car);
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fogC,0,0);ctx.setTransform(DPR,0,0,DPR,0,0)}
+function drawCar(c){if(c.k==='heli')return;if(c.k==='rtw'||c.k==='fw'||c.k==='sek'||c.sekv)return drawBigCar(c);ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);const L=2.2,Wd=1.05;
   ctx.fillStyle='#0006';ctx.fillRect(-L/2+.08,-Wd/2+.1,L,Wd);
   ctx.fillStyle='#111';for(const[x,y]of[[.62,-.55],[.62,.43],[-.75,-.55],[-.75,.43]])ctx.fillRect(x,y,.38,.12);
   const pol=c.k==='pol'||c.k==='npol';ctx.fillStyle=pol?'#e9ecef':c.col||'#888';ctx.fillRect(-L/2,-Wd/2,L,Wd);
@@ -203,7 +215,7 @@ function drawBigCar(c){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);const L
   if(c.k==='sek'){ctx.fillStyle='#2b3038';ctx.fillRect(-L/2+.2,-Wd/2+.15,L-.9,Wd-.3)}
   lightbar(c,L/2-.75);ctx.restore()}
 function heliSees(n){if(n.k!=='sus')return false;for(const c of CARS.values())if(c.k==='heli'&&Math.abs(c.x-n.x)<9&&Math.abs(c.y-n.y)<9)return true;return false}
-function drawHelis(){for(const c of CARS.values()){if(c.k!=='heli')continue;const t=now();
+function drawHelis(){for(const c of CARS.values()){if(c.k!=='heli'||c.tr)continue;const t=now();
   ctx.fillStyle='rgba(255,255,200,.10)';ctx.beginPath();ctx.arc(c.x+1.5,c.y+1.5,7,0,7);ctx.fill();
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(c.x+1.4,c.y+1.6,1.4,.6,c.a,0,7);ctx.fill();
   ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);ctx.fillStyle='#1d4fa8';ctx.beginPath();ctx.ellipse(.2,0,1,.5,0,0,7);ctx.fill();ctx.fillRect(-1.9,-.1,1.4,.2);ctx.fillStyle='#e9ecef';ctx.fillRect(-.2,-.5,.6,1);ctx.fillStyle='#1b2433';ctx.beginPath();ctx.ellipse(.75,0,.3,.35,0,0,7);ctx.fill();
@@ -221,7 +233,7 @@ function drawPerson(x,y,a,o){ctx.save();ctx.translate(x,y);ctx.scale(.62,.62);co
   ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(.05,.06,.34*s,.3*s,0,0,7);ctx.fill();
   ctx.rotate(a);
   // Waffe
-  if(!kneel&&st!=='stun'&&o.wp&&o.wp!=='none'){ctx.fillStyle='#111';const len=o.wp==='mp5'||o.wp==='rifle'?.55:o.wp==='shot'?.6:o.wp==='knife'?.25:.35;ctx.fillRect(.15,.04,len,.08);if(o.wp==='taser'){ctx.fillStyle='#f1c40f';ctx.fillRect(.15,.04,.25,.08)}if(o.wp==='knife'){ctx.fillStyle='#ccc';ctx.fillRect(.3,.05,.18,.05)}
+  if(!kneel&&st!=='stun'&&o.wp&&o.wp!=='none'){ctx.fillStyle='#111';const len=o.wp==='g36'?.62:o.wp==='mp5'||o.wp==='rifle'?.55:o.wp==='shot'?.6:o.wp==='knife'?.25:.35;ctx.fillRect(.15,.04,len,.08);if(o.wp==='taser'){ctx.fillStyle='#f1c40f';ctx.fillRect(.15,.04,.25,.08)}if(o.wp==='knife'){ctx.fillStyle='#ccc';ctx.fillRect(.3,.05,.18,.05)}
     ctx.fillStyle=o.cop?'#1e3a6e':o.body;ctx.beginPath();ctx.arc(.2,.1,.08,0,7);ctx.fill()}
   // Körper
   ctx.fillStyle=o.sek?'#16181d':o.cop?'#22407a':o.body;ctx.beginPath();ctx.ellipse(0,0,.2*s,.32*s,0,0,7);ctx.fill();
@@ -270,7 +282,7 @@ function drawMini(c2,W,H,big){const g=c2.getContext('2d');g.imageSmoothingEnable
   else{g.fillStyle='#14161c';g.fillRect(0,0,W,H);MINI_BUDGET=1;miniFrame();const vx0=P.x-W/2/s,vy0=P.y-H/2/s;
     for(let cy=Math.floor(vy0/MCHU);cy<=Math.floor((vy0+H/s)/MCHU);cy++)for(let cx=Math.floor(vx0/MCHU);cx<=Math.floor((vx0+W/s)/MCHU);cx++){if(cx<0||cy<0||cx*MCHU>MW||cy*MCHU>MH)continue;const im=miniChunk(cx,cy,s)||miniAny(cx,cy,s);const X=ox+cx*MCHU*s,Y=oy+cy*MCHU*s;
       if(im)g.drawImage(im,Math.floor(X),Math.floor(Y));else if(MINI)g.drawImage(MINI,cx*MCHU*MS,cy*MCHU*MS,MCHU*MS,MCHU*MS,X,Y,MCHU*s,MCHU*s)}}
-  for(const st of STATIONS){g.fillStyle=st===curStation()?'#3a7bff':'#7fa8ff';g.fillRect(ox+st.entry.x*s-4,oy+st.entry.y*s-4,8,8);if(big){g.fillStyle='#fff';g.font='12px VT323, monospace';g.fillText(st.short,ox+st.entry.x*s+6,oy+st.entry.y*s+4)}}
+  for(const st of STATIONS){g.fillStyle=st===myStation()?'#3a7bff':'#7fa8ff';g.fillRect(ox+st.entry.x*s-4,oy+st.entry.y*s-4,8,8);if(big){g.fillStyle='#fff';g.font='12px VT323, monospace';g.fillText(st.short,ox+st.entry.x*s+6,oy+st.entry.y*s+4)}}
   if(big){g.fillStyle='#ffffffaa';g.font='12px VT323, monospace';g.fillText('© OpenStreetMap-Mitwirkende',6,H-6)}
   for(const c of CARS.values()){if(c.k==='pol'){g.fillStyle='#8fb8ff';g.fillRect(ox+c.x*s-2,oy+c.y*s-2,4,4)}else if(c.k==='sus'&&c.flee){g.fillStyle='#ff3b3b';g.fillRect(ox+c.x*s-3,oy+c.y*s-3,6,6)}}
   for(const v of incList()){g.fillStyle='#ffcb3d';g.fillRect(ox+v.x*s-3,oy+v.y*s-3,6,6)}

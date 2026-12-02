@@ -48,8 +48,12 @@ function drawBigMap(){const c=$('#bmc');const W=Math.round(c.clientWidth*DPR),H=
   // Einsätze, Einheiten, Navigation, Spieler
   for(const c2 of callsList()){if(c2.st==='erledigt')continue;const[x,y]=S2(c2.x,c2.y);g.strokeStyle=c2.p===1?'#ff3b3b':c2.p===2?'#ff9f1a':'#ffd84d';g.lineWidth=2.5*DPR;g.strokeRect(x-7*DPR,y-7*DPR,14*DPR,14*DPR);g.fillStyle=g.strokeStyle;g.font=`${Math.round(11*DPR)}px VT323, monospace`;g.fillText('P'+c2.p,x,y)}
   for(const car of CARS.values()){const col=car.k==='pol'?'#8fb8ff':car.k==='npol'?'#8fb8ff':car.k==='rtw'?'#ffffff':car.k==='fw'?'#ff4b3b':car.k==='sek'?'#222':car.k==='heli'?'#33e0ff':car.k==='sus'&&car.flee?'#ff3b3b':null;if(!col)continue;const[x,y]=S2(car.x,car.y);g.fillStyle=col;g.fillRect(x-3*DPR,y-3*DPR,6*DPR,6*DPR)}
-  for(const st of STATIONS){const[x,y]=S2(st.entry.x,st.entry.y);g.fillStyle=st===curStation()?'#3a7bff':'#7fa8ff';g.fillRect(x-5*DPR,y-5*DPR,10*DPR,10*DPR);g.fillStyle='#fff';g.font=`${Math.round(12*DPR)}px VT323, monospace`;g.fillText(st.short,x,y-12*DPR)}
+  for(const st of STATIONS){const[x,y]=S2(st.entry.x,st.entry.y);g.fillStyle=st===myStation()?'#3a7bff':'#7fa8ff';g.fillRect(x-5*DPR,y-5*DPR,10*DPR,10*DPR);g.fillStyle='#fff';g.font=`${Math.round(12*DPR)}px VT323, monospace`;g.fillText(st.short,x,y-12*DPR)}
   drawNavMini(g,-vx0*k,-vy0*k,k,3*DPR);
+  {const h=heliCar();if(h){const[x,y]=S2(h.x,h.y);g.font=`${16*DPR}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('🚁',x,y);g.textBaseline='alphabetic';
+    const o=HELI.ord;if(o&&o.k!=='base'){const[a,b]=S2(o.x,o.y);g.strokeStyle='#3cc8ff';g.lineWidth=2*DPR;g.setLineDash([6*DPR,5*DPR]);g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke();g.setLineDash([]);g.beginPath();g.arc(a,b,7*DPR,0,7);g.stroke()}}
+    if(M&&M.mis&&M.mis.stg&&M.st!=='clear'){const[x2,y2]=S2(M.mis.stg.x,M.mis.stg.y);g.fillStyle='#e8c03a';g.font=`bold ${12*DPR}px sans-serif`;g.textAlign='center';g.fillText('BR',x2,y2+4*DPR)}
+    if(inHeli()){g.fillStyle='#3cc8ff';g.font=`bold ${15*DPR}px sans-serif`;g.textAlign='center';g.fillText('🚁 Klick auf die Karte = Absetzpunkt für den Hubschrauber',g.canvas.width/2,46*DPR)}}
   for(const p of PEERS.values()){if(!p.seen||!validPeer(p))continue;const[x,y]=S2(p.dx,p.dy);g.fillStyle=p.color;g.beginPath();g.arc(x,y,5*DPR,0,7);g.fill();g.fillStyle='#fff';g.fillText(p.name,x,y-12*DPR)}
   const[mx,my]=S2(P.x,P.y);g.fillStyle='#fff';g.beginPath();g.arc(mx,my,6*DPR,0,7);g.fill();g.strokeStyle=ME.color;g.lineWidth=2*DPR;g.stroke();g.beginPath();g.moveTo(mx,my);g.lineTo(mx+Math.cos(P.a)*16*DPR,my+Math.sin(P.a)*16*DPR);g.stroke();
   $('#mscale').textContent=`${Math.round(100/MAPVW.s*2)} m`}
@@ -59,7 +63,7 @@ function drawBigMap(){const c=$('#bmc');const W=Math.round(c.clientWidth*DPR),H=
   c.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
     if(pts.size===1){MAPVW.cx-=dx/MAPVW.s;MAPVW.cy-=dy/MAPVW.s;if(Math.abs(dx)+Math.abs(dy)>2)MAPVW.moved=true}
     p.x=e.clientX;p.y=e.clientY;if(pts.size===2){const[a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0){const r=c.getBoundingClientRect();mapZoom(d/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top)}pinch=d;MAPVW.moved=true}});
-  const up=e=>{const was=pts.size;pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(was===1&&!MAPVW.moved&&e.type==='pointerup'){const r=c.getBoundingClientRect();const w=mapToWorld(e.clientX-r.left,e.clientY-r.top);setNav(w.x,w.y,streetName(w.x,w.y))}};
+  const up=e=>{const was=pts.size;pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(was===1&&!MAPVW.moved&&e.type==='pointerup'){const r=c.getBoundingClientRect();const w=mapToWorld(e.clientX-r.left,e.clientY-r.top);if(heliTarget(w.x,w.y))return;setNav(w.x,w.y,streetName(w.x,w.y))}};
   c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   $('#mzin').onclick=()=>mapZoom(1.5);$('#mzout').onclick=()=>mapZoom(1/1.5);$('#mme').onclick=()=>{MAPVW.cx=P.x;MAPVW.cy=P.y};$('#mclr').onclick=()=>{clearNav();toast('Navi beendet',1200)};$('#mx').onclick=closeMap;
   const inp=$('#msearch'),res=$('#mres');let hits=[];
